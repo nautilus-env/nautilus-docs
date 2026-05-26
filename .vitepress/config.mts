@@ -34,6 +34,7 @@ const docsSidebar = [
       { text: 'Overview', link: '/clients/' },
       { text: 'Query API', link: '/clients/query-api' },
       { text: 'Transactions', link: '/clients/transactions' },
+      { text: 'CRUD Events', link: '/clients/crud-events' },
       { text: 'PostgreSQL Extension Types', link: '/clients/extensions' },
       { text: 'Language-Specific Notes', link: '/clients/language-notes' },
     ]

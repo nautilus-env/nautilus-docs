@@ -55,6 +55,7 @@ generator client {
 - generated model types
 - projection objects returned by `select`
 - delegate methods for model operations
+- typed CRUD event context aliases and model-level event decorators
 - runtime glue for talking to the Nautilus engine
 
 The normal workflow is to import the generated output directly. The package root exports `Nautilus`; model classes are exported from `models`.
@@ -65,6 +66,7 @@ The normal workflow is to import the generated output directly. The package root
 - `.d.ts` type declarations
 - model delegates and runtime helpers
 - typed `select` overloads and `streamMany` async iterables
+- typed CRUD event tokens, contexts, and registration helpers
 
 The normal consumption path is to import from the generated `index.js` entry point in the configured `output` directory.
 
@@ -85,6 +87,7 @@ nautilus generate --schema schema.nautilus --standalone
 `--standalone` is meaningful only for the Rust target.
 
 Generated Rust delegates also include typed column accessors for scalar projections and `stream_many` on async clients.
+Rust clients also generate an `events` runtime with typed CRUD event contexts and registration support.
 
 ### Java
 
@@ -110,6 +113,7 @@ Use this when:
 - you want a self-contained bundle outside Maven or Gradle
 
 Generated Java clients include `*Projection` classes for selected scalar fields and `streamMany` methods for pull-based reads.
+Java clients also generate event annotations and an event registry that can scan your application packages.
 
 ## Typical Usage
 
@@ -323,5 +327,6 @@ try (userStream) {
 
 - [Query API](/clients/query-api) — all query methods: find, create, update, delete, upsert, aggregations, and raw SQL
 - [Transactions](/clients/transactions) — wrapping multiple operations in a single atomic unit
+- [CRUD Events](/clients/crud-events) — before, after, and error hooks around generated writes
 - [PostgreSQL Extension Types](/clients/extensions) — citext, hstore, ltree, PostGIS, pgvector, and richer extension input helpers
 - [Language-Specific Notes](/clients/language-notes) — Python, JavaScript / TypeScript, Rust, and Java specifics
