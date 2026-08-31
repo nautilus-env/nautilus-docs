@@ -18,6 +18,7 @@ The `datasource` block describes where Nautilus should connect. The `generator` 
 | `direct_url` | Optional direct connection string, accepted by the validator and preserved in schema IR |
 | `extensions` | PostgreSQL-only extension list to manage with database workflows |
 | `preserve_extensions` | PostgreSQL-only boolean that keeps live extensions not declared in the schema |
+| `schemas` | PostgreSQL-only list of database schemas managed by one datasource |
 
 ### Datasource example: PostgreSQL
 
@@ -64,6 +65,51 @@ Invalid:
 ```prisma
 url = env("DATABASE_URL", 1)
 ```
+
+## Multi-Schema PostgreSQL
+
+Use `schemas` when one PostgreSQL datasource spans more than one database
+schema. Every `model` and `view` must then identify its owner with
+`@@schema("...")`:
+
+```prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["app", "analytics"]
+}
+
+model Post {
+  id    Int    @id @default(autoincrement())
+  title String @unique
+
+  @@map("posts")
+  @@schema("app")
+}
+
+view PostSnapshot {
+  id      Int      @id
+  title   String
+  savedAt DateTime @map("saved_at")
+
+  @@map("post_snapshots")
+  @@schema("analytics")
+}
+```
+
+The name passed to `@@schema` must appear in the datasource list. Nautilus
+requires the attribute on every model and view instead of silently choosing the
+first schema; this keeps query rendering and migration diffing independent of a
+connection's `search_path`.
+
+Tables are identified by both schema and physical name, so two models may map
+to `posts` in different schemas. Migrations create missing schemas with
+`CREATE SCHEMA IF NOT EXISTS`, but never drop a schema because it may contain
+objects Nautilus does not manage. `db pull` introspects exactly the declared
+schemas and writes `schemas` and `@@schema` back to the pulled file.
+
+`schemas` is rejected for MySQL and SQLite. Without a datasource `schemas`
+list, `@@schema` is also a validation error.
 
 ## PostgreSQL Extensions
 

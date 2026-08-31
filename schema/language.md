@@ -1,12 +1,13 @@
 # Schema Language Overview
 
 Nautilus schema files use the `.nautilus` extension. A schema file can contain
-six top-level declaration kinds:
+seven top-level declaration kinds:
 
 - `import`
 - `datasource`
 - `generator`
 - `model`
+- `view`
 - `enum`
 - `type`
 
@@ -171,6 +172,26 @@ Models are where you describe:
 - mapped physical names
 - indexes and checks
 
+### View
+
+Describes a read-only database view. It has the same field shape as a model and
+supports the read query surface, but Nautilus never creates, changes, drops, or
+writes to it:
+
+```prisma
+view PublishedPost {
+  id     Int    @id
+  title  String
+  views  Int
+  author String
+
+  @@map("published_posts")
+}
+```
+
+`db pull` emits `view` blocks for live views. Generated clients expose their
+read delegates without `create`, `update`, `delete`, or `upsert` methods.
+
 ### Enum
 
 Defines a closed set of values used by model or composite fields.
@@ -237,7 +258,9 @@ Notes:
 There are two attribute forms:
 
 - field attributes such as `@id`, `@default(...)`, `@relation(...)`
-- model attributes such as `@@map(...)`, `@@index(...)`, `@@check(...)`
+- block attributes such as `@@map(...)`, `@@schema(...)`, `@@index(...)`, and
+  `@@check(...)`; the supported set depends on whether the block is a model or
+  a view
 
 See [Models, Relations, and Attributes](/schema/models-relations-and-attributes) for the full reference.
 

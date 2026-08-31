@@ -613,6 +613,67 @@ Order latestOrder = client.order().findFirstOrThrow(q -> q
 
 :::
 
+## Querying Views
+
+A generated `view` delegate uses the same read surface as a model. For a
+`view PublishedPost` with `author` and `views` columns, filtering and ordering
+look like this:
+
+::: code-group
+
+```python [Python]
+published = await client.published_post.find_many(
+    where={"author": "Grace"},
+    order_by={"views": "desc"},
+    take=10,
+)
+
+total = await client.published_post.count()
+```
+
+```typescript [JavaScript / TypeScript]
+const published = await client.publishedPost.findMany({
+  where: { author: 'Grace' },
+  orderBy: { views: 'desc' },
+  take: 10,
+});
+
+const total = await client.publishedPost.count({});
+```
+
+```rust [Rust]
+use db::PublishedPost;
+use nautilus_core::{FindManyArgs, OrderBy};
+
+let published = PublishedPost::nautilus(&client)
+    .find_many(FindManyArgs {
+        where_: Some(PublishedPost::author().eq("Grace")),
+        order_by: vec![OrderBy::desc("views")],
+        take: Some(10),
+        ..Default::default()
+    })
+    .await?;
+```
+
+```java [Java]
+import com.example.db.dsl.SortOrder;
+import com.example.db.model.PublishedPost;
+import java.util.List;
+
+List<PublishedPost> published = client.publishedPost().findMany(q -> q
+    .where(w -> w.author("Grace"))
+    .orderBy(o -> o.views(SortOrder.DESC))
+    .take(10)
+).join();
+```
+
+:::
+
+Views also support `findFirst`, `findUnique`, `aggregate`, `groupBy`, streaming,
+and `explain`. Their generated delegates omit `create`, `createMany`, `update`,
+`updateMany`, `delete`, `deleteMany`, and `upsert`; a write sent directly to the
+engine is rejected as read-only.
+
 ## `create` / `create_many` / `createMany`
 
 Single-row and batch insert variants:
@@ -824,6 +885,50 @@ The operations available depend on which side owns the foreign key:
 | --- | --- | --- |
 | Field on the model that stores the foreign key | `create`, `connect`, `connectOrCreate` | `update`, `disconnect`, `delete` |
 | Opposite or list side | `create`, `createMany`, `connect`, `connectOrCreate` | `set`, `update`, `updateMany`, `disconnect`, `delete`, `deleteMany` |
+
+An implicit many-to-many relation is a list side in both directions. The join
+table stays hidden, so links are managed through these nested operations:
+
+::: code-group
+
+```python [Python]
+post = await client.post.create({
+    "title": "On engines",
+    "tags": {
+        "connect": [{"label": "rust"}],
+        "create": [{"label": "storage"}],
+    },
+})
+
+await client.post.update(
+    where={"id": post.id},
+    data={"tags": {"set": [{"label": "rust"}]}},
+)
+```
+
+```typescript [JavaScript / TypeScript]
+const post = await client.post.create({
+  data: {
+    title: 'On engines',
+    tags: {
+      connect: [{ label: 'rust' }],
+      create: [{ label: 'storage' }],
+    },
+  },
+});
+
+await client.post.update({
+  where: { id: post.id },
+  data: { tags: { set: [{ label: 'rust' }] } },
+});
+```
+
+:::
+
+`connect` is idempotent for implicit many-to-many links. Reads use the same
+relation field with `include` or list predicates such as
+`where: { tags: { some: { label: 'rust' } } }`; Nautilus resolves them through
+the synthesized join table.
 
 Python accepts snake-case operation names such as `connect_or_create` and
 `update_many`; wire-style camelCase is accepted too. Nested `updateMany` and

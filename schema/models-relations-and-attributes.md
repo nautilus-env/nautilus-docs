@@ -229,6 +229,47 @@ user User @relation(
 )
 ```
 
+### Implicit Many-to-Many Relations
+
+When both sides are arrays and neither side declares `fields` or `references`,
+Nautilus creates and manages the join table automatically:
+
+```prisma
+model Post {
+  id    Int    @id @default(autoincrement())
+  title String
+  tags  Tag[]
+}
+
+model Tag {
+  id    Int    @id @default(autoincrement())
+  label String @unique
+  posts Post[]
+}
+```
+
+`db push` creates `_PostToTag` with columns `A` and `B`, cascading foreign keys,
+a composite primary key, and an index for reads from the other side. The join
+table is an implementation detail and is not generated as a client model;
+query `Post.tags` and `Tag.posts`, and use nested writes to create or remove
+links.
+
+Name the relation on both fields when it needs disambiguation. A relation name
+also determines the join-table name:
+
+```prisma
+model Post {
+  id       Int    @id
+  related  Post[] @relation(name: "RelatedPost")
+  relating Post[] @relation(name: "RelatedPost")
+}
+```
+
+This self-relation uses `_RelatedPost`. Each participating model needs a
+single-field primary key. For composite keys, declare an explicit join model
+instead. Views cannot participate in an implicit many-to-many relation because
+their join table would require managed writes.
+
 ## Model Attributes
 
 ### `@@map("...")`
@@ -238,6 +279,23 @@ Maps the model to a physical table name.
 ```prisma
 @@map("users")
 ```
+
+### `@@schema("...")`
+
+Assigns a model or view to one of the schemas listed by a PostgreSQL datasource:
+
+```prisma
+model Event {
+  id Int @id
+
+  @@map("events")
+  @@schema("analytics")
+}
+```
+
+Once the datasource declares `schemas = [...]`, every model and view must have
+`@@schema`. See [Multi-Schema PostgreSQL](/schema/datasource-and-generator#multi-schema-postgresql)
+for a complete datasource example.
 
 ### `@@id([...])`
 
@@ -360,6 +418,35 @@ when its primary key or a required column without a default has an unsupported
 native type. A managed model cannot relate to an ignored model; ignore that
 relation field as well or bring the target model under Nautilus management.
 
+## View Blocks
+
+A `view` maps a read-only database relation into Nautilus:
+
+```prisma
+view PublishedPost {
+  id     Int    @id
+  title  String
+  views  Int
+  author String
+
+  @@map("published_posts")
+}
+```
+
+The database must already own the view definition. Nautilus excludes it from
+DDL, does not propose dropping a live view, and reconstructs the block during
+`db pull`. Its generated delegate supports reads such as `findMany`,
+`findUnique`, `count`, `aggregate`, `groupBy`, streaming, and `explain`, but has
+no write methods.
+
+Views cannot carry relation fields or be relation targets because they have no
+foreign keys managed by Nautilus. Storage attributes are rejected too:
+`@@index`, `@@check`, `@default`, `@updatedAt`, `@computed`, and `@check`.
+`@@map` remains useful for mapping the block to its physical view name, and a
+multi-schema PostgreSQL view may use `@@schema`.
+
+`view` is a reserved keyword. Rename or map an existing model, field, or enum
+that used that identifier before upgrading.
 
 ## A Complete Example
 

@@ -43,6 +43,9 @@ Important behavior:
 
 - `db push` diffs the live database against the validated schema
 - on PostgreSQL, declared datasource `extensions` are created before type, table, and index DDL
+- on PostgreSQL, declared datasource `schemas` are created when missing but are never dropped
+- implicit many-to-many relations create their synthesized join tables like other managed tables
+- `view` blocks are read-only metadata and never produce create, alter, or drop DDL
 - destructive changes may require confirmation unless you pass `--accept-data-loss`
 - successful pushes regenerate the client unless `--no-generate` is used
 - extra live PostgreSQL extensions are treated as destructive drops unless the datasource sets `preserve_extensions = true`
@@ -75,6 +78,10 @@ Use `db status` before `db push` when:
 
 `db pull` introspects a live database and writes a schema file.
 
+Database views are emitted as read-only `view` blocks instead of being omitted.
+The resulting block can be queried by generated clients, while later pushes and
+migrations leave the database-owned view untouched.
+
 > **Note**: Every `--` argument is optional if your schema is located at the same directory as your current command line location
 ___ 
 
@@ -94,6 +101,7 @@ Current options:
 
 PostgreSQL-specific behavior:
 
+- when the datasource declares `schemas`, only those schemas are introspected and every pulled model or view receives `@@schema`
 - installed extensions are serialized into datasource `extensions`
 - extensions installed outside `public` are rendered with `extension(name = ..., schema = "...")`
 - `citext`, `hstore`, `ltree`, PostGIS, and pgvector columns are mapped back to `Citext`, `Hstore`, `Ltree`, `Geometry`, `Geography`, and `Vector(N)` when possible

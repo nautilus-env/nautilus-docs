@@ -17,12 +17,50 @@ datasource db {
 
 - native enum creation
 - declarative extension management through `extensions`
+- multiple database schemas through datasource `schemas` and `@@schema`
 - extension-backed types such as `Citext`, `Hstore`, `Ltree`, `Geometry`, `Geography`, and `Vector(N)`
 - `Jsonb`
 - advanced index types such as `Gin`, `Gist`, and `Brin`
 - pgvector `Hnsw` / `Ivfflat` indexes and nearest-neighbor queries
 - strong generated-column support for stored computed fields
 - richer native array behavior than the other supported providers
+
+## Multi-Schema Databases
+
+Declare every PostgreSQL schema the datasource should manage, then qualify each
+model and view with `@@schema`:
+
+```prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["app", "analytics"]
+}
+
+model AppEvent {
+  id Int @id @default(autoincrement())
+
+  @@map("events")
+  @@schema("app")
+}
+
+model AnalyticsEvent {
+  id      Int      @id @default(autoincrement())
+  eventAt DateTime @map("event_at")
+
+  @@map("events")
+  @@schema("analytics")
+}
+```
+
+Both models map to a physical `events` table without colliding because Nautilus
+renders qualified table names such as `"analytics"."events"`. Migrations
+create missing schemas but never drop them. `db pull` limits introspection to
+the datasource list and preserves both `schemas` and `@@schema` in its output.
+
+Every model and view must name one of the declared schemas. See
+[Datasource and Generator](/schema/datasource-and-generator#multi-schema-postgresql)
+for the validation rules.
 
 ## PostgreSQL Extensions
 
@@ -167,7 +205,8 @@ List<Place> nearby = client.place().findMany(q -> q
 ## PostgreSQL-Specific Notes
 
 - `Virtual` computed columns are not supported
-- `extensions` and `preserve_extensions` are PostgreSQL-only datasource fields
+- `extensions`, `preserve_extensions`, and `schemas` are PostgreSQL-only datasource fields
+- `@@schema` requires a datasource `schemas` list and is mandatory on every model and view in multi-schema mode
 - unknown extension names validate with a warning so custom extensions can still be managed
 - extension-backed scalar types warn when the matching extension is missing
 - generated `Geometry` and `Geography` wrappers serialize to strings and are cast to PostGIS types during PostgreSQL query rendering

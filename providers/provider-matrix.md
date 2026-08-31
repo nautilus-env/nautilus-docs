@@ -47,7 +47,10 @@ datasource db {
 | `Brin` index | yes | no | no |
 | `FullText` index | no | yes | no |
 | Partial index with `where:` | yes | no | yes |
+| Read-only `view` blocks | yes | yes | yes |
+| Implicit many-to-many relations | yes | yes | yes |
 | Datasource `extensions` | yes | no | no |
+| Multiple schemas with `schemas` / `@@schema` | yes | no | no |
 | `Citext`, `Hstore`, `Ltree` | yes, with matching extension | no | no |
 | PostGIS `Geometry` / `Geography` | yes, with `postgis` | no | no |
 | pgvector `Vector(N)` | yes, with `vector` | no | no |
