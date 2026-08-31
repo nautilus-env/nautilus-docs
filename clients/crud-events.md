@@ -1,15 +1,16 @@
 # CRUD Events
 
-Nautilus `v1.3.0` generates CRUD event hooks for Python, JavaScript /
-TypeScript, Rust, and Java clients. Events run inside the generated client
+Nautilus generates CRUD event hooks for Python, JavaScript / TypeScript, Rust,
+and Java clients. Events run inside the generated client
 around write operations, so application code can add auditing, validation,
 metrics, policy gates, and failure reporting without wrapping every delegate
 call by hand.
 
-Events are emitted for `create`, `createMany`, `update`, `delete`, and
-`deleteMany`. Reads, raw SQL calls, aggregation, and `groupBy` do not emit CRUD
-events. `upsert` does not have a separate event name; it routes through the
-generated `create` or `update` path and fires those events.
+Events are emitted for `create`, `createMany`, `update`, `updateMany`, `delete`,
+and `deleteMany`. Reads, raw SQL calls, `count`, `aggregate`, `groupBy`, and
+`explain` do not emit CRUD events. `upsert` has no dedicated event name and its
+native engine path does not emit a CRUD event; call `create` or `update`
+explicitly when that distinction must be observable to handlers.
 
 ## Event Lifecycle
 
@@ -41,7 +42,7 @@ fields in each language:
 | `db` | Current generated client or transaction client |
 | `model` | Generated model token/class |
 | `modelName` / `model_name` | Schema model name, for example `User` |
-| `operation` | One of `create`, `createMany`, `update`, `delete`, `deleteMany` |
+| `operation` | One of `create`, `createMany`, `update`, `updateMany`, `delete`, `deleteMany` |
 | `phase` | `before`, `after`, or `error` |
 | `args` | Language-native arguments passed to the generated delegate |
 | `payload` | Normalized protocol payload that will be sent to the engine |
@@ -62,6 +63,7 @@ way to carry values from `before` to `after`.
 | `create` | `User.onCreate` | `User.onCreate` | `#[on_create(User)]` | `@OnCreate(User.class)` |
 | `createMany` | `User.onCreateMany` | `User.onCreateMany` | `#[on_create_many(User)]` | `@OnCreateMany(User.class)` |
 | `update` | `User.onUpdate` | `User.onUpdate` | `#[on_update(User)]` | `@OnUpdate(User.class)` |
+| `updateMany` | `User.onUpdateMany` | `User.onUpdateMany` | `#[on_update_many(User)]` | `@OnUpdateMany(User.class)` |
 | `delete` | `User.onDelete` | `User.onDelete` | `#[on_delete(User)]` | `@OnDelete(User.class)` |
 | `deleteMany` | `User.onDeleteMany` | `User.onDeleteMany` | `#[on_delete_many(User)]` | `@OnDeleteMany(User.class)` |
 
@@ -412,6 +414,68 @@ public final class App {
 
 For synchronous Java generation, drop the `.join()` calls from the usage
 example. The event annotations and context API stay the same.
+
+## Auditing Count-Only Bulk Updates
+
+The `updateMany` after hook receives the affected-row count as its result. This
+makes bulk-change auditing possible without loading every changed record:
+
+::: code-group
+
+```python [Python]
+from db import EventPhase
+from db.models import User, UserUpdateManyEventContext
+
+@User.onUpdateMany(EventPhase.AFTER)
+async def audit_bulk_update(ctx: UserUpdateManyEventContext) -> None:
+    audit_log.append({
+        "type": "user.bulk_updated",
+        "count": ctx.result,
+        "where": ctx.args.get("where"),
+    })
+```
+
+```typescript [JavaScript / TypeScript]
+User.onUpdateMany(EventPhase.After)((ctx) => {
+  auditLog.push({
+    type: 'user.bulk_updated',
+    count: ctx.result,
+    where: ctx.args.where,
+  });
+});
+```
+
+```rust [Rust]
+use db::{EventPhase, User, UserUpdateManyEventContext};
+
+#[nautilus_events_macros::on_update_many(User, phase = EventPhase::After)]
+async fn audit_bulk_update(ctx: &mut UserUpdateManyEventContext) {
+    println!(
+        "user.bulk_updated count={} filter={:?}",
+        ctx.result.unwrap_or(0),
+        ctx.args.where_,
+    );
+}
+```
+
+```java [Java]
+import com.example.db.events.CrudEventContext;
+import com.example.db.events.EventPhase;
+import com.example.db.events.OnUpdateMany;
+import com.example.db.model.User;
+
+@OnUpdateMany(value = User.class, phase = EventPhase.AFTER)
+public static void auditBulkUpdate(CrudEventContext ctx) {
+    long count = ctx.result() instanceof Number value ? value.longValue() : 0L;
+    AUDIT.add("user.bulk_updated count=" + count);
+}
+```
+
+:::
+
+A `StopPropagation` without an explicit replacement result defaults to `0` for
+`updateMany`. Nested relation writes emit the outer `create` or `update` event;
+they do not fire separate hooks for each child record written by the engine.
 
 ## Transactions
 

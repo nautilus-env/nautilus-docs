@@ -4,7 +4,8 @@ These commands work directly on schema files and do not require a live database 
 
 ## `nautilus generate`
 
-Generate client code from a schema file.
+Generate client code from a schema file, an imported root file, or a schema
+directory.
 
 ```text
 Usage: nautilus generate [OPTIONS]
@@ -14,7 +15,7 @@ Options:
 
 | Option | Meaning |
 | --- | --- |
-| `--schema <SCHEMA>` | Path to the schema file |
+| `--schema <SCHEMA>` | Path to a schema file or directory |
 | `--no-install` | Skip automatic package installation after generation |
 | `-v, --verbose` | Verbose output |
 | `--standalone` | Rust only; also generate a `Cargo.toml` next to generated sources |
@@ -24,10 +25,11 @@ Notes:
 - the generator target is chosen from the schema’s `generator` block
 - `--standalone` matters only for `nautilus-client-rs`
 - `--no-install` is useful when you want pure file output without the target-specific local install step
+- a root file follows `import` declarations; a directory assembles every `.nautilus` file directly inside it
 
 ## `nautilus validate`
 
-Validate a schema file without generating code.
+Validate a schema file or directory without generating code.
 
 ```text
 Usage: nautilus validate [OPTIONS]
@@ -37,7 +39,7 @@ Options:
 
 | Option | Meaning |
 | --- | --- |
-| `--schema <SCHEMA>` | Path to the schema file |
+| `--schema <SCHEMA>` | Path to a schema file or directory |
 
 Use this command first when:
 
@@ -47,7 +49,8 @@ Use this command first when:
 
 ## `nautilus format`
 
-Format a `.nautilus` schema file in place.
+Format one `.nautilus` schema file, or every schema file in a directory, in
+place.
 
 ```text
 Usage: nautilus format [OPTIONS]
@@ -57,9 +60,11 @@ Options:
 
 | Option | Meaning |
 | --- | --- |
-| `--schema <SCHEMA>` | Path to the schema file |
+| `--schema <SCHEMA>` | Path to a schema file or directory |
 
-Use `format` after the file is structurally valid or close to it. It rewrites the file into Nautilus’s canonical formatting style.
+Use `format` after the schema is structurally valid or close to it. It rewrites
+each file into Nautilus’s canonical formatting style; directory input does not
+merge the files.
 
 ## Recommended Sequence
 
@@ -69,4 +74,21 @@ For schema authoring, the usual loop is:
 nautilus validate --schema schema.nautilus
 nautilus format --schema schema.nautilus
 nautilus generate --schema schema.nautilus
+```
+
+For an imported schema root, use the root file consistently:
+
+```bash
+nautilus validate --schema ./schema/main.nautilus
+nautilus format --schema ./schema/main.nautilus
+nautilus generate --schema ./schema/main.nautilus
+```
+
+To assemble every `.nautilus` file directly inside one directory, pass the
+directory instead:
+
+```bash
+nautilus validate --schema ./schema
+nautilus format --schema ./schema
+nautilus generate --schema ./schema
 ```

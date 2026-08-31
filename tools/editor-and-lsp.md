@@ -13,6 +13,21 @@ The upstream `nautilus-lsp` README describes these capabilities:
 - whole-file formatting
 - semantic tokens
 - full-document sync
+- multi-file analysis through `import`, including cross-file completion and go-to-definition
+
+For example, opening this root file makes declarations from both paths
+available to diagnostics, completion, hover, and go-to-definition:
+
+```prisma
+import "./enums.nautilus"
+import "./models"
+```
+
+Imports are relative to the current schema file. Unsaved imported buffers take
+precedence over their on-disk contents, and diagnostics are published against
+the file and location where each problem originates. A file without imports is
+still analyzed on its own; merely placing files next to each other does not join
+them in the editor.
 
 ## VS Code Extension
 

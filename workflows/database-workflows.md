@@ -86,7 +86,7 @@ Current options:
 
 | Option | Meaning |
 | --- | --- |
-| `--schema <SCHEMA>` | Optional schema file used to resolve datasource values |
+| `--schema <SCHEMA>` | Optional schema file or directory used to resolve datasource values |
 | `--database-url <DATABASE_URL>` | Explicit connection string override |
 | `--output <OUTPUT>` | Output path, default `pulled.nautilus` |
 | `--model-case <auto\|snake\|pascal>` | Naming mode for generated model names |

@@ -6,8 +6,8 @@ Top-level help currently reports:
 
 | Command group | Purpose |
 | --- | --- |
-| `generate` | Generate client code from a schema file |
-| `validate` | Validate a schema file without generating code |
+| `generate` | Generate client code from a schema file or directory |
+| `validate` | Validate a schema file or directory without generating code |
 | `format` | Format a `.nautilus` file in place |
 | `db` | Database management commands |
 | `migrate` | Versioned migration commands |

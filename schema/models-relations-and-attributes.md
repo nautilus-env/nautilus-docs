@@ -162,6 +162,29 @@ stock Int            @check(stock >= 0)
 
 Field-level checks may only refer to the decorated field itself.
 
+### `@ignore`
+
+Marks a database column that exists but is not managed by Nautilus. Ignored
+fields are omitted from generated clients and migrations, which is useful after
+`db pull` encounters a native database type that has no Nautilus spelling:
+
+```prisma
+model Device {
+  id       Int     @id
+  name     String
+  uptime   String? @ignore // For example, a pulled PostgreSQL interval column
+  imported Boolean @default(false)
+}
+```
+
+Nautilus never creates, changes, or drops the ignored column. It also leaves out
+indexes, foreign keys, and checks that reference that field.
+
+An ignored field cannot also be `@id`, `@unique`, or `@relation`, and cannot
+appear in `@@id`, `@@unique`, or `@@index`. A required ignored field without a
+database default would make generated creates impossible; make it optional,
+give it a default, or ignore the whole model with `@@ignore`.
+
 ### `@relation(...)`
 
 Defines relation metadata.
@@ -232,7 +255,7 @@ Composite unique constraint.
 @@unique([email, username])
 ```
 
-### `@@index([...], type?, name?, map?)`
+### `@@index([...], type?, name?, map?, where?)`
 
 Defines an index.
 
@@ -253,6 +276,27 @@ Supported index types:
 - `Ivfflat`
 
 Provider support varies. See [Provider Matrix](/providers/provider-matrix).
+
+### Partial indexes
+
+Use `where:` to index only rows that satisfy a predicate. This is useful when a
+hot query repeatedly targets a small subset, such as open tasks or non-deleted
+records:
+
+```prisma
+model Task {
+  id        Int     @id @default(autoincrement())
+  ownerId   Int     @map("owner_id")
+  completed Boolean @default(false)
+
+  @@index([ownerId], where: completed = false, map: "idx_task_open")
+}
+```
+
+The predicate uses the same boolean expression language as `@check` and
+`@@check`. Logical fields are resolved to their physical `@map` names in SQL.
+PostgreSQL and SQLite support partial indexes; a MySQL datasource rejects
+`where:` during validation because MySQL has no equivalent index syntax.
 
 ### pgvector indexes
 
@@ -295,6 +339,26 @@ Adds a table-level check.
 ```
 
 Unlike field-level `@check`, this form can reference multiple scalar fields.
+
+### `@@ignore`
+
+Marks an entire database table as unmanaged. The model is omitted from generated
+clients and migrations neither create nor drop its table:
+
+```prisma
+model LegacyAudit {
+  id      Int    @id
+  payload String @ignore
+
+  @@map("legacy_audit")
+  @@ignore
+}
+```
+
+`db pull` uses `@@ignore` when a table cannot be modeled safely, for example
+when its primary key or a required column without a default has an unsupported
+native type. A managed model cannot relate to an ignored model; ignore that
+relation field as well or bring the target model under Nautilus management.
 
 
 ## A Complete Example

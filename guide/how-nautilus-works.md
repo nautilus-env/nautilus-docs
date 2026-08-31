@@ -1,6 +1,8 @@
 # How Nautilus Works
 
-Nautilus is easiest to understand as a pipeline that begins with a schema file and ends with client operations talking to a database through a dedicated runtime.
+Nautilus is easiest to understand as a pipeline that begins with a schema file
+or assembled schema set and ends with client operations talking to a database
+through a dedicated runtime.
 
 ## The Short Version
 
@@ -14,7 +16,7 @@ Nautilus is easiest to understand as a pipeline that begins with a schema file a
 
 | Piece | What you use it for |
 | --- | --- |
-| `.nautilus` schema file | The source of truth for models, enums, relations, defaults, indexes, and generator settings |
+| `.nautilus` schema file or set | The source of truth for models, enums, relations, defaults, indexes, and generator settings |
 | `nautilus` CLI | Validation, formatting, `db` commands, migrations, generation, engine startup, Python shim management, and Studio lifecycle |
 | Generated client | Language-specific API for CRUD, transactions, filters, includes, and local app code |
 | Engine | Runtime process used by generated clients |

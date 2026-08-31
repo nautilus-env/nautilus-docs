@@ -2,7 +2,8 @@
 
 The generated clients expose the same overall query surface in Python, JavaScript / TypeScript, Rust, and Java. The exact call shape is language-native, so the examples below show each method family in all supported targets.
 
-These examples assume a schema similar to the `User`, `Profile`, `Order`, and `OrderItem` models used throughout the Nautilus examples.
+These examples assume a schema similar to the `User`, `Profile`, `Post`,
+`Order`, and `OrderItem` models used throughout the Nautilus examples.
 
 ## Query Surface
 
@@ -11,8 +12,9 @@ These examples assume a schema similar to the `User`, `Profile`, `Order`, and `O
 | Reads | `find_many`, `find_first`, `find_unique`, `find_first_or_throw`, `find_unique_or_throw` | `findMany`, `findFirst`, `findUnique`, `findFirstOrThrow`, `findUniqueOrThrow` | `find_many`, `find_first`, `find_unique`, `find_first_or_throw`, `find_unique_or_throw` | `findMany`, `findFirst`, `findUnique`, `findFirstOrThrow`, `findUniqueOrThrow` |
 | Streaming reads | `stream_many` on async clients | `streamMany` | `stream_many` on async clients | `streamMany` |
 | Scalar projections | `select=...` returns `*Projection` objects | `select` narrows the returned object type | `find_many_select`, `find_first_select`, `find_unique_select` | `findManySelect`, `findFirstSelect`, `findUniqueSelect`, `streamManySelect` |
-| Writes | `create`, `create_many`, `update`, `delete`, `delete_many`, `upsert` | `create`, `createMany`, `update`, `delete`, `deleteMany`, `upsert` | `create`, `create_many`, `update`, `delete`, `delete_many`, `upsert` | `create`, `createMany`, `update`, `delete`, `deleteMany`, `upsert` |
-| Aggregation | `count`, `group_by` | `count`, `groupBy` | `count`, `group_by` | `count`, `groupBy` |
+| Writes | `create`, `create_many`, `update`, `update_many`, `delete`, `delete_many`, `upsert` | `create`, `createMany`, `update`, `updateMany`, `delete`, `deleteMany`, `upsert` | `create`, `create_many`, `update`, `update_many`, `delete`, `delete_many`, `delete_many_count`, `upsert` | `create`, `createMany`, `update`, `updateMany`, `delete`, `deleteMany`, `upsert` |
+| Aggregation | `count`, `aggregate`, `group_by` | `count`, `aggregate`, `groupBy` | `count`, `aggregate`, `group_by` | `count`, `aggregate`, `groupBy` |
+| Diagnostics | `explain`, `client.metrics` | `explain`, `client.$metrics` | `explain`, `client.metrics` | `explain`, `client.metrics` |
 | Raw SQL | `raw_query`, `raw_stmt_query` | `rawQuery`, `rawStmtQuery` | `raw_query`, `raw_stmt_query` | `rawQuery`, `rawStmtQuery` |
 
 General rules:
@@ -26,7 +28,7 @@ General rules:
 - `cursor` must contain all primary-key fields for the target model
 - `chunk_size` / `chunkSize` is exposed in Python, JS, and Java; the current Rust client supports cursor pagination but not chunk-size tuning
 - streaming reads are intended for forward scans and exports; use buffered reads for backward pagination or relation-heavy include graphs
-- the Rust generated client currently routes `include`, `count`, and `group_by` through the embedded engine path
+- the Rust generated client routes `include`, `count`, `aggregate`, `group_by`, `update_many`, `delete_many_count`, and `explain` through the embedded engine path
 - some mutation return types differ by language: Python and JS can switch between rows and counts on some methods, while Rust and Java use fixed return shapes
 
 ## `find_many` / `findMany`
@@ -642,7 +644,7 @@ seeded = await client.user.create_many(
 )
 ```
 
-```typescript [JavaScript / TypeScript]
+```javascript [JavaScript]
 const user = await client.user.create({
   data: {
     email: 'alice@example.com',
@@ -731,9 +733,113 @@ List<User> seeded = client.user().createMany(List.of(
 
 Python and JS batch inserts normalize each entry through the same create-data pipeline used by `create`. Rust batch inserts are stricter today because `*CreateEntry` mirrors the generated scalar row shape directly.
 
-## `update`
+## Nested Relation Writes
 
-`update` can target one row or many rows:
+A relation field inside `data` can create or connect related records as part of
+the same atomic write. These examples create a user and two posts; if either post
+fails, the user insert is rolled back as well.
+
+::: code-group
+
+```python [Python]
+user = await client.user.create({
+    "email": "ada@example.com",
+    "username": "ada",
+    "name": "Ada Lovelace",
+    "posts": {
+        "create": [
+            {"title": "On engines"},
+            {"title": "On looms"},
+        ],
+    },
+})
+```
+
+```typescript [JavaScript / TypeScript]
+const user = await client.user.create({
+  data: {
+    email: 'ada@example.com',
+    username: 'ada',
+    name: 'Ada Lovelace',
+    posts: {
+      create: [
+        { title: 'On engines' },
+        { title: 'On looms' },
+      ],
+    },
+  },
+});
+```
+
+```rust [Rust]
+use db::{PostCreateInput, User, UserCreateInput, UserPostsCreateNested};
+
+let user = User::nautilus(&client)
+    .create(UserCreateInput {
+        email: Some("ada@example.com".into()),
+        username: Some("ada".into()),
+        name: Some("Ada Lovelace".into()),
+        posts: UserPostsCreateNested {
+            create: vec![
+                PostCreateInput {
+                    title: Some("On engines".into()),
+                    ..Default::default()
+                },
+                PostCreateInput {
+                    title: Some("On looms".into()),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+    .await?;
+```
+
+```java [Java]
+import com.example.db.model.User;
+
+User user = client.user().create(data -> data
+    .email("ada@example.com")
+    .username("ada")
+    .name("Ada Lovelace")
+    .posts(posts -> posts
+        .create(post -> post.title("On engines"))
+        .create(post -> post.title("On looms")))
+).join();
+```
+
+:::
+
+Python and JavaScript forward the nested `data` object to the engine unchanged;
+Rust and Java generate typed nested-write inputs and builders. The current
+Python `TypedDict` and TypeScript `CreateInput` declarations still describe only
+scalar input fields, so strictly type-checked Python or TypeScript code must
+widen the generated input type locally for relation keys.
+
+The operations available depend on which side owns the foreign key:
+
+| Relation side | On `create` | Additional operations on `update` |
+| --- | --- | --- |
+| Field on the model that stores the foreign key | `create`, `connect`, `connectOrCreate` | `update`, `disconnect`, `delete` |
+| Opposite or list side | `create`, `createMany`, `connect`, `connectOrCreate` | `set`, `update`, `updateMany`, `disconnect`, `delete`, `deleteMany` |
+
+Python accepts snake-case operation names such as `connect_or_create` and
+`update_many`; wire-style camelCase is accepted too. Nested `updateMany` and
+`deleteMany` are scoped to the related rows of the selected parent, so they
+cannot modify another parent's records.
+
+Nested writes on `update` require the outer filter to match exactly one parent.
+They participate in an existing interactive transaction when one is active;
+otherwise Nautilus opens and commits a transaction for the call. `upsert` does
+not accept nested writes, so use `create` or `update` for this flow.
+
+## `update` / `update_many` / `updateMany`
+
+`update` can return every changed row. Use `update_many` / `updateMany` when you
+only need the affected-row count: the engine emits one statement without a
+`RETURNING` projection, regardless of how many records match.
 
 ::: code-group
 
@@ -748,6 +854,11 @@ affected = await client.user.update(
     data={"bio": "Needs profile review"},
     return_data=False,
 )
+
+updated_count = await client.user.update_many(
+    where={"role": "USER"},
+    data={"bio": "Needs profile review"},
+)
 ```
 
 ```typescript [JavaScript / TypeScript]
@@ -761,6 +872,11 @@ const affected = await client.user.update({
   data: { bio: 'Needs profile review' },
   returnData: false,
 });
+
+const updatedCount = await client.user.updateMany({
+  where: { role: 'USER' },
+  data: { bio: 'Needs profile review' },
+});
 ```
 
 ```rust [Rust]
@@ -772,6 +888,16 @@ let updated_admins = User::nautilus(&client)
         data: UserUpdateInput {
             role: Some(Role::Moderator),
             name: Some("Promoted User".into()),
+            ..Default::default()
+        },
+    })
+    .await?;
+
+let updated_count = User::nautilus(&client)
+    .update_many(UserUpdateArgs {
+        where_: Some(User::role().eq(Role::User)),
+        data: UserUpdateInput {
+            name: Some("Needs profile review".into()),
             ..Default::default()
         },
     })
@@ -790,11 +916,18 @@ List<User> updatedAdmins = client.user().update(q -> q
         .name("Promoted User")
     )
 ).join();
+
+long updatedCount = client.user().updateMany(q -> q
+    .where(w -> w.role(Role.USER))
+    .data(u -> u.name("Needs profile review"))
+).join();
 ```
 
 :::
 
-Only Python and JS expose `return_data=False` / `returnData: false`. Rust and Java always return the updated rows.
+Only Python and JS expose `return_data=False` / `returnData: false` on the
+row-returning `update`. Rust and Java always return rows from `update`; all four
+clients expose the separate count-only bulk method shown above.
 
 ## `delete` / `delete_many` / `deleteMany`
 
@@ -831,8 +964,8 @@ let deleted_user = User::nautilus(&client)
     })
     .await?;
 
-let deleted_cancelled = Order::nautilus(&client)
-    .delete_many(OrderDeleteArgs {
+let deleted_count = Order::nautilus(&client)
+    .delete_many_count(OrderDeleteArgs {
         where_: Some(Order::status().eq(OrderStatus::Cancelled)),
     })
     .await?;
@@ -858,7 +991,7 @@ Delete behavior differs slightly by language:
 - Python, JS, and Java raise a not-found error for `delete` when nothing matches
 - Rust returns `Ok(None)` for `delete`
 - Python and JS can return either count or deleted rows for `delete_many` / `deleteMany`
-- Rust returns deleted rows from `delete_many`
+- Rust returns deleted rows from `delete_many`; use `delete_many_count` for the optimized count-only path
 - Java returns only the affected-row count from `deleteMany`
 
 ## `count`
@@ -933,6 +1066,88 @@ long windowCount = client.order().count(q -> q
 ```
 
 :::
+
+## `aggregate`
+
+`aggregate` computes totals over one filtered set without introducing a
+grouping key. This example counts qualifying order items and calculates their
+average and total quantity:
+
+::: code-group
+
+```python [Python]
+totals = await client.order_item.aggregate(
+    where={"quantity": {"gte": 1}},
+    count={"_all": True},
+    avg={"quantity": True},
+    sum={"quantity": True},
+)
+
+print(totals["_count"]["_all"])
+print(totals["_sum"]["quantity"])
+```
+
+```typescript [JavaScript / TypeScript]
+const totals = await client.orderItem.aggregate({
+  where: { quantity: { gte: 1 } },
+  count: { _all: true },
+  avg: { quantity: true },
+  sum: { quantity: true },
+});
+
+console.log(totals._count?._all);
+console.log(totals._sum?.quantity);
+```
+
+```rust [Rust]
+use db::{
+    OrderItem,
+    OrderItemAggregateArgs,
+    OrderItemAvgAggregateInput,
+    OrderItemCountAggregateInput,
+    OrderItemSumAggregateInput,
+};
+
+let totals = OrderItem::nautilus(&client)
+    .aggregate(OrderItemAggregateArgs {
+        where_: Some(OrderItem::quantity().gte(1)),
+        count: Some(OrderItemCountAggregateInput {
+            _all: true,
+            ..Default::default()
+        }),
+        avg: Some(OrderItemAvgAggregateInput {
+            quantity: true,
+            ..Default::default()
+        }),
+        sum: Some(OrderItemSumAggregateInput {
+            quantity: true,
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await?;
+
+println!("{totals:?}");
+```
+
+```java [Java]
+import com.fasterxml.jackson.databind.JsonNode;
+
+JsonNode totals = client.orderItem().aggregate(q -> q
+    .where(w -> w.quantityGte(1))
+    .count(c -> c._all())
+    .avg(a -> a.quantity())
+    .sum(s -> s.quantity())
+).join();
+
+System.out.println(totals.path("_sum").path("quantity"));
+```
+
+:::
+
+At least one of `count`, `avg`, `sum`, `min`, or `max` is required. The result
+always represents one aggregate row: when no records match, counts are `0` and
+the other aggregates are `None` / `null`.
 
 ## `group_by` / `groupBy`
 
@@ -1025,7 +1240,9 @@ Python and JS expose `having` as part of the normal query object. Rust and Java 
 
 ## `upsert`
 
-`upsert` is useful when you want a "find or create, otherwise update" flow behind one helper. In practice, `where` should normally target a unique field:
+`upsert` performs an atomic insert-or-update. `where` must name exactly the
+columns of one unique constraint or the primary key, and `data.create` must
+supply those same columns:
 
 ::: code-group
 
@@ -1119,7 +1336,93 @@ User user = client.user().upsert(q -> q
 
 :::
 
-At the moment, `include` on `upsert` is only surfaced in Python and JS. Rust and Java return the created or updated base record.
+PostgreSQL and SQLite use `INSERT ... ON CONFLICT`; MySQL uses `INSERT ... ON
+DUPLICATE KEY UPDATE`. At the moment, `include` on `upsert` is only surfaced in
+Python and JS. Rust and Java return the created or updated base record. Nested
+writes are not accepted by `upsert`.
+
+## `explain` and Engine Metrics
+
+Use `explain` to inspect the SQL and database plan for the equivalent
+`find_many` / `findMany` query. Runtime metrics are exposed on the client rather
+than a model delegate:
+
+::: code-group
+
+```python [Python]
+plan = await client.user.explain(
+    where={"role": "ADMIN"},
+    order_by={"createdAt": "desc"},
+    take=10,
+)
+print(plan["sql"])
+print(plan["plan"])
+
+snapshot = await client.metrics()
+interval = await client.metrics(reset=True)
+```
+
+```typescript [JavaScript / TypeScript]
+const plan = await client.user.explain({
+  where: { role: 'ADMIN' },
+  orderBy: [{ createdAt: 'desc' }],
+  take: 10,
+});
+console.log(plan.sql, plan.plan);
+
+const snapshot = await client.$metrics();
+const interval = await client.$metrics({ reset: true });
+```
+
+```rust [Rust]
+use db::User;
+use nautilus_core::FindManyArgs;
+
+let plan = User::nautilus(&client)
+    .explain(
+        FindManyArgs {
+            where_: Some(User::role().eq(db::Role::Admin)),
+            order_by: vec![User::created_at().desc()],
+            take: Some(10),
+            ..Default::default()
+        },
+        false,
+    )
+    .await?;
+println!("{plan:?}");
+
+let snapshot = client.metrics(false).await?;
+let interval = client.metrics(true).await?;
+```
+
+```java [Java]
+import com.example.db.dsl.SortOrder;
+import com.example.db.enums.Role;
+import com.fasterxml.jackson.databind.JsonNode;
+
+JsonNode plan = client.user().explain(q -> q
+    .where(w -> w.role(Role.ADMIN))
+    .orderBy(o -> o.createdAt(SortOrder.DESC))
+    .take(10)
+).join();
+System.out.println(plan.path("sql"));
+System.out.println(plan.path("plan"));
+
+JsonNode snapshot = client.metrics();
+JsonNode interval = client.metrics(true);
+```
+
+:::
+
+The plan response contains rendered SQL, bound parameters in placeholder order,
+and the provider's plan rows. Pass `analyze=True` / `analyze: true` (or the
+language-native equivalent) only when you intend to execute the query to collect
+real timings. SQLite returns its static query plan and ignores analyze mode.
+
+Metrics include plan-cache entries, hits, misses, and evictions; pool size and
+idle connections; open interactive transactions; and per-method call, error,
+and latency counters. Resetting returns the current snapshot and then zeroes the
+cumulative counters, which is useful for interval sampling.
 
 ## `raw_query` / `raw_stmt_query` and `rawQuery` / `rawStmtQuery`
 

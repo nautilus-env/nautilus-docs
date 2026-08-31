@@ -35,7 +35,7 @@ datasource db {
 
 | Feature | PostgreSQL | MySQL | SQLite |
 | --- | --- | --- | --- |
-| Native enum type | yes | no native enum story documented here | no |
+| Native enum type | yes | yes | no |
 | `Jsonb` scalar | yes | no | no |
 | `Json` scalar | yes | yes | yes |
 | Stored computed column | yes | yes | yes |
@@ -46,6 +46,7 @@ datasource db {
 | `Gist` index | yes | no | no |
 | `Brin` index | yes | no | no |
 | `FullText` index | no | yes | no |
+| Partial index with `where:` | yes | no | yes |
 | Datasource `extensions` | yes | no | no |
 | `Citext`, `Hstore`, `Ltree` | yes, with matching extension | no | no |
 | PostGIS `Geometry` / `Geography` | yes, with `postgis` | no | no |

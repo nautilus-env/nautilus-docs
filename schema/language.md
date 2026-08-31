@@ -1,7 +1,9 @@
 # Schema Language Overview
 
-Nautilus schema files use the `.nautilus` extension. A schema file can contain five top-level declaration kinds:
+Nautilus schema files use the `.nautilus` extension. A schema file can contain
+six top-level declaration kinds:
 
+- `import`
 - `datasource`
 - `generator`
 - `model`
@@ -39,6 +41,95 @@ model User {
   address Address? 
 }
 ```
+
+## Multi-File Schemas
+
+You can keep a schema in one file, assemble every `.nautilus` file in a
+directory, or use a root file with explicit imports. A practical imported layout
+looks like this:
+
+```text
+schema/
+  main.nautilus
+  enums.nautilus
+  models/
+    user.nautilus
+    post.nautilus
+```
+
+The root file owns the single datasource and generator for the assembled
+schema, then imports the declarations it needs:
+
+::: code-group
+
+```prisma [main.nautilus]
+import "./enums.nautilus"
+import "./models"
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider  = "nautilus-client-py"
+  output    = "../db"
+  interface = "async"
+}
+```
+
+```prisma [enums.nautilus]
+enum Role {
+  USER
+  ADMIN
+}
+```
+
+```prisma [models/user.nautilus]
+model User {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+  role  Role   @default(USER)
+  posts Post[]
+}
+```
+
+```prisma [models/post.nautilus]
+model Post {
+  id       Int    @id @default(autoincrement())
+  title    String
+  authorId Int    @map("author_id")
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+```
+
+:::
+
+Validate the root file to follow its imports transitively:
+
+```bash
+nautilus validate --schema ./schema/main.nautilus
+```
+
+An import path is relative to the file that declares it and may name either one
+`.nautilus` file or a directory. Import cycles terminate safely and a file
+reached through more than one path is included only once. Imports select files;
+they do not create namespaces, so every imported declaration belongs to one flat
+schema.
+
+Alternatively, point `--schema` directly at a directory to assemble every
+`.nautilus` file immediately inside it:
+
+```bash
+nautilus generate --schema ./schema
+nautilus format --schema ./schema
+```
+
+Directory files are discovered in lexicographic order, but declarations may
+refer to each other in any order. The assembled set must contain no duplicate
+names and at most one `datasource` and one `generator`. Formatting a directory
+formats each file separately. When a command receives one file, sibling files
+are not included unless that file imports them.
 
 ## The Core Concepts
 
