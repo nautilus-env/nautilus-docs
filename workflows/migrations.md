@@ -39,16 +39,19 @@ Options:
 | `--database-url <DATABASE_URL>` | Connection override |
 | `--migrations-dir <MIGRATIONS_DIR>` | Custom migrations directory |
 
-Default migrations directory behavior:
-
-- Nautilus writes to `migrations/` next to the schema file unless overridden
+By default, Nautilus writes to `migrations/` beside the schema file. When `--schema` names a directory, `migrations/` is a sibling of that directory. Pass `--migrations-dir` to use a different location.
 
 ### 2. Review the generated SQL
 
-The versioned workflow writes paired files:
+Each migration is a directory named after its timestamp and label, holding the
+forward and rollback SQL:
 
-- `.up.sql`
-- `.down.sql`
+```text
+migrations/
+  20260301120000_add_users/
+    up.sql
+    down.sql
+```
 
 Review these before applying them to shared environments.
 

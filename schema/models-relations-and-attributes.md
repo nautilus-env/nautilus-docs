@@ -61,6 +61,9 @@ its references before validating the schema.
 
 For generated language types, see [Scalar types in generated clients](/clients/language-notes#scalar-types-in-generated-clients).
 
+`Jsonb` is PostgreSQL's `JSONB`; on PostgreSQL `Json` maps to `JSONB` too. Both
+accept objects and arrays.
+
 ### User-defined types
 
 You can also use:
@@ -194,7 +197,23 @@ price Decimal(10, 2) @check(price >= 0)
 stock Int            @check(stock >= 0)
 ```
 
-Field-level checks may only refer to the decorated field itself.
+In the schema expression form, a field-level check may only refer to the decorated field.
+
+#### Raw SQL predicates
+
+The schema expression language covers comparisons, `AND`, `OR`, `NOT` and `IN [...]`. Write a quoted SQL predicate to use syntax such as `IS NULL`, functions or typed literals. Nautilus inserts that text into the generated SQL.
+
+```prisma
+notes String? @check("notes IS NULL OR length(notes) > 3")
+```
+
+Use the physical column names in the quoted predicate, including any names set by `@map`. Use syntax available on the chosen provider. For example, PostgreSQL supports the `~` regex operator.
+
+```prisma
+address String @check("address ~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$'")
+```
+
+`@@check` and the `where:` argument of `@@index` also accept quoted predicates.
 
 ### `@ignore`
 
@@ -395,8 +414,7 @@ model Task {
 }
 ```
 
-The predicate uses the same boolean expression language as `@check` and
-`@@check`. Logical fields are resolved to their physical `@map` names in SQL.
+The predicate accepts schema expressions or the quoted [raw SQL form](#raw-sql-predicates). In a schema expression, Nautilus resolves logical field names using `@map`. In a quoted predicate such as `where: "deleted_at IS NULL"`, supply the physical column names directly.
 PostgreSQL and SQLite support partial indexes; a MySQL datasource rejects
 `where:` during validation because MySQL has no equivalent index syntax.
 
@@ -440,7 +458,13 @@ Adds a table-level check.
 @@check(startDate < endDate)
 ```
 
-Unlike field-level `@check`, this form can reference multiple scalar fields.
+A model-level check can refer to multiple scalar fields. On PostgreSQL, it can also use a quoted predicate with `num_nulls`.
+
+```prisma
+@@check("num_nulls(approved_at, approved_by) IN (0, 2)")
+```
+
+A model can declare several checks. Each generates its own `chk_<table>_<hash>` constraint, using the normalized predicate for the hash. Field-level checks generate `chk_<table>_<column>` constraints.
 
 ### `@@ignore`
 

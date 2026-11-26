@@ -67,12 +67,14 @@ Options:
 | --- | --- |
 | `--schema <SCHEMA>` | Explicit schema path |
 | `--database-url <DATABASE_URL>` | Override datasource connection |
+| `--exit-code` | Exit with status 1 when changes are pending |
 
 Use `db status` before `db push` when:
 
 - you want to inspect pending DDL effects
 - you suspect a destructive change
 - you are comparing behavior across providers
+- CI should fail when migrations leave the database out of sync with the schema. Run `nautilus db status --exit-code` against a database built from the committed migrations.
 
 ## `db pull`
 

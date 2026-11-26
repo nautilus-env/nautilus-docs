@@ -29,6 +29,7 @@ Usage: nautilus db status [OPTIONS]
 | --- | --- |
 | `-s, --schema <SCHEMA>` | Schema path |
 | `--database-url <DATABASE_URL>` | Database URL override |
+| `--exit-code` | Return exit status 1 when changes are pending. Use this to fail a CI check on schema drift. |
 
 ## `nautilus db pull`
 
