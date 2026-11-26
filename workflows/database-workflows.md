@@ -99,6 +99,8 @@ Current options:
 | `--model-case <auto\|snake\|pascal>` | Naming mode for generated model names |
 | `--field-case <auto\|snake\|pascal>` | Naming mode for generated field names |
 
+After upgrading from 1.x, review fields mapped to the [new scalar types](/schema/models-relations-and-attributes#built-in-scalar-types) before the next `db push` or migration. `db pull` now preserves the distinctions for columns such as PostgreSQL `smallint`, `real`, `timestamptz`, `date`, `time`, `interval`, `inet` and `cidr`. Pull again or update those field types in the schema by hand to avoid unintended type changes.
+
 PostgreSQL-specific behavior:
 
 - when the datasource declares `schemas`, only those schemas are introspected and every pulled model or view receives `@@schema`

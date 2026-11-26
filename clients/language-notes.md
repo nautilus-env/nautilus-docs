@@ -16,6 +16,22 @@ These clients wait up to 30 seconds for each engine response by default and send
 
 The response timeout covers waiting on the engine, including streaming responses. The engine's statement timeout controls database execution separately.
 
+## Scalar Types in Generated Clients
+
+| Schema | Python | JavaScript / TypeScript | Rust | Java |
+| --- | --- | --- | --- | --- |
+| `SmallInt` | `int` | `number` | `i16` | `Short` |
+| `Float4` | `float` | `number` | `f32` | `Float` |
+| `DateTime` | `datetime` | `Date` | `time::PrimitiveDateTime` | `OffsetDateTime` |
+| `DateTimeTz` | timezone-aware `datetime` | `Date` | `time::OffsetDateTime` | `OffsetDateTime` |
+| `Date` | `datetime.date` | `string` | `time::Date` | `LocalDate` |
+| `Time` | `datetime.time` | `string` | `time::Time` | `LocalTime` |
+| `Interval` | `Interval` | `Interval` | `nautilus_core::Interval` | `JsonSupport.Interval` |
+| `Inet` | `IPv4Interface` or `IPv6Interface` | `string` | `nautilus_core::Inet` | `String` |
+| `Cidr` | `IPv4Network` or `IPv6Network` | `string` | `nautilus_core::Cidr` | `String` |
+
+JavaScript preserves `Date` and `Time` as text so the runtime's time zone cannot shift them. Import `Interval` from the generated Python package or JavaScript entry point. Python also accepts `timedelta` for interval input, and `Interval.to_timedelta()` works for an interval with zero months. Java provides `JsonSupport.Interval.of(...)` for `Duration` and `Period`.
+
 ## Python
 
 ### Manual Connect / Disconnect
@@ -112,6 +128,7 @@ With `output` configured, import from its `index.js`. Passing `--install`, or ge
 - `--no-install` skips editing the containing workspace manifest
 - async Rust clients expose `stream_many` for large forward scans
 - scalar projections use `find_many_select`, `find_first_select`, and `find_unique_select` with generated typed column accessors
+- use `time::macros::datetime!` or `nautilus_core::parse_datetime` to construct a `DateTime` value, and `nautilus_core::IsoDateTime` to format it
 
 If you want the low-level runtime building blocks instead of generated sources, the upstream workspace also exposes dedicated crates, but that is outside the main end-user scope of this site.
 

@@ -17,7 +17,14 @@ datasource db {
 - schema enums are created as native MySQL `ENUM(...)` columns
 - `FullText` indexing is the main provider-specific index type documented here
 - computed columns can be stored or virtual
-- the SQL renderer does not use native `RETURNING`
+- the client reads inserted `createMany` rows back on the same connection when row data is requested
+- `DateTimeTz` stores UTC in a `DATETIME(6)` column. `db pull` reports that column as `DateTime`.
+
+## Connections in Nautilus 2.0
+
+If `caching_sha2_password` requires full authentication or the account uses `sha256_password`, connect over TLS. Enable TLS on the server and add `ssl-mode=required` to the URL.
+
+Connections inherit the server's default `utf8mb4` collation. Existing columns retain their own collations. To preserve the earlier connection collation for literals and parameters, add `collation=utf8mb4_general_ci` to the URL.
 
 ## Native Enum Example
 

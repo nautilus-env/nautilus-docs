@@ -38,6 +38,10 @@ datasource db {
 | Native enum type | yes | yes | no |
 | `Jsonb` scalar | yes | no | no |
 | `Json` scalar | yes | yes | yes |
+| `SmallInt` / `Float4` | `SMALLINT` / `FLOAT4` | `SMALLINT` / `FLOAT` | `SMALLINT` / `FLOAT4` |
+| `DateTimeTz` | `TIMESTAMPTZ` | `DATETIME(6)` holding UTC | `TIMESTAMPTZ` holding UTC |
+| `Date` / `Time` | `DATE` / `TIME` | `DATE` / `TIME(6)` | `DATE` / `TIME` |
+| `Interval`, `Inet`, `Cidr` | yes | no | no |
 | Stored computed column | yes | yes | yes |
 | Virtual computed column | no | yes | yes |
 | `BTree` index | yes | yes | yes |

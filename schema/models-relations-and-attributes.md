@@ -10,10 +10,18 @@ This page is the practical reference for modeling data in Nautilus.
 | --- | --- |
 | `String` | Unbounded text |
 | `Boolean` | Boolean |
+| `SmallInt` | Signed 16-bit integer |
 | `Int` | 32-bit integer style field |
 | `BigInt` | Large integer |
-| `Float` | Floating-point |
-| `DateTime` | Timestamp |
+| `Float4` | Single-precision floating-point |
+| `Float` | Double-precision floating-point |
+| `DateTime` | Date and time without a zone, treated as UTC by Nautilus |
+| `DateTimeTz` | An instant, read back in UTC |
+| `Date` | Calendar date |
+| `Time` | Time of day |
+| `Interval` | PostgreSQL interval with separate months, days and microseconds |
+| `Inet` | PostgreSQL host address with an optional network prefix |
+| `Cidr` | PostgreSQL network prefix |
 | `Bytes` | Binary data |
 | `Json` | JSON value |
 | `Jsonb` | PostgreSQL-specific JSONB |
@@ -29,6 +37,30 @@ This page is the practical reference for modeling data in Nautilus.
 | `Geography` | PostgreSQL PostGIS `GEOGRAPHY` |
 | `Vector(N)` | PostgreSQL pgvector embedding with dimension `N` |
 
+`DateTime` uses `TIMESTAMP` without time zone on PostgreSQL, `DATETIME(6)`
+on MySQL and `DATETIME` on SQLite. Nautilus converts offsets on input to UTC.
+For SQLite `DateTime` values written with an offset by another tool, reads
+preserve the stored wall-clock time.
+
+`DateTimeTz` accepts RFC 3339 offsets and returns the instant in UTC. A
+value supplied without an offset is interpreted as UTC. PostgreSQL stores
+it in `TIMESTAMPTZ`, MySQL stores UTC in `DATETIME(6)`, and SQLite uses
+`TIMESTAMPTZ` as its declared column type. `db pull` on MySQL reads the
+column back as `DateTime`.
+
+`Date` takes `YYYY-MM-DD`. `Time` takes a time of day such as
+`09:30:00.123456`. `Interval` uses ISO 8601 duration text such as
+`P1M3DT2H`. `Inet` and `Cidr` take strings such as `192.168.1.5/24`
+and `10.0.0.0/8`, respectively. These five types accept a string
+`@default`, for example `Date @default("2026-01-01")`. `DateTime`
+and `DateTimeTz` support `@default(now())` and `@updatedAt`.
+
+Built-in scalar names are reserved for types. If an existing model, enum
+or composite type uses one of the new names, rename the declaration and
+its references before validating the schema.
+
+For generated language types, see [Scalar types in generated clients](/clients/language-notes#scalar-types-in-generated-clients).
+
 ### User-defined types
 
 You can also use:
@@ -36,6 +68,8 @@ You can also use:
 - enums
 - models
 - composite `type` declarations
+
+The field name `_count` is reserved for relation counts.
 
 ## Field Modifiers
 
@@ -126,7 +160,7 @@ Use `json` when you need portability or when the provider does not expose a suit
 
 ### `@updatedAt`
 
-Marks a `DateTime` field that Nautilus updates automatically on create and update.
+Marks a `DateTime` or `DateTimeTz` field that Nautilus updates automatically on create and update.
 
 ```prisma
 updatedAt DateTime @updatedAt
@@ -184,6 +218,16 @@ An ignored field cannot also be `@id`, `@unique`, or `@relation`, and cannot
 appear in `@@id`, `@@unique`, or `@@index`. A required ignored field without a
 database default would make generated creates impossible; make it optional,
 give it a default, or ignore the whole model with `@@ignore`.
+
+### `@omit`
+
+Leaves a field out of generated model results by default, including included rows, streamed rows and rows returned by writes.
+
+```prisma
+passwordHash String @omit
+```
+
+The field remains part of the schema. A read can request it explicitly with `select` or restore it with `omit: { passwordHash: false }` where the client exposes an `omit` argument. `@omit` is disallowed on primary keys, relation fields, fields marked `@ignore` and fields inside a composite type. See the [Query API](/clients/query-api).
 
 ### `@relation(...)`
 

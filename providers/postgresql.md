@@ -204,6 +204,8 @@ List<Place> nearby = client.place().findMany(q -> q
 
 ## PostgreSQL-Specific Notes
 
+- `DateTimeTz`, `Interval`, `Inet` and `Cidr` use native PostgreSQL types. See the [scalar field reference](/schema/models-relations-and-attributes#built-in-scalar-types).
+- From Nautilus 2.0, `hostaddr` or `PGHOSTADDR` supplies the connection address without DNS lookup. `host` still supplies the server name for TLS.
 - `Virtual` computed columns are not supported
 - `extensions`, `preserve_extensions`, and `schemas` are PostgreSQL-only datasource fields
 - `@@schema` requires a datasource `schemas` list and is mandatory on every model and view in multi-schema mode

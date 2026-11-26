@@ -206,7 +206,8 @@ Composite types are especially useful when you want one logical field with multi
 
 Nautilus supports:
 
-- scalar types such as `String`, `Boolean`, `Int`, `BigInt`, `Float`, `DateTime`, `Bytes`, `Json`, `Jsonb`, `Uuid`, `Xml`
+- scalar types such as `String`, `Boolean`, `SmallInt`, `Int`, `BigInt`, `Float4`, `Float`, `DateTime`, `DateTimeTz`, `Date`, `Time`, `Bytes`, `Json`, `Jsonb`, `Uuid` and `Xml`
+- native PostgreSQL scalars `Interval`, `Inet` and `Cidr`
 - bounded strings such as `Char(2)` and `VarChar(255)`
 - `Decimal(precision, scale)`
 - PostgreSQL extension-backed scalars such as `Citext`, `Hstore`, `Ltree`, `Geometry`, `Geography`, and `Vector(dim)`
@@ -257,7 +258,7 @@ Notes:
 
 There are two attribute forms:
 
-- field attributes such as `@id`, `@default(...)`, `@relation(...)`
+- field attributes such as `@id`, `@default(...)`, `@relation(...)` and `@omit`
 - block attributes such as `@@map(...)`, `@@schema(...)`, `@@index(...)`, and
   `@@check(...)`; the supported set depends on whether the block is a model or
   a view
