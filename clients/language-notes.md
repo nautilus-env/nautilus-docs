@@ -1,5 +1,21 @@
 # Language-Specific Notes
 
+## Engine Lookup and Timeouts
+
+Python, JavaScript and Java clients start `nautilus engine serve`. Install the CLI in the environment where your app runs. Python uses the CLI installed by `pip install nautilus-orm` or another installation on `PATH`.
+
+The clients look for the CLI through `NAUTILUS_ENGINE_PATH`, then `PATH`. Java checks `NautilusOptions.enginePath(...)` first. Point each override at the `nautilus` executable. Set `NAUTILUS_DEV_ENGINE=1` when developing Nautilus itself to enable local `target/debug` and `target/release` lookup as a fallback.
+
+These clients wait up to 30 seconds for each engine response by default and send a cancellation request when the wait expires. Set the timeout through the generated client's options.
+
+| Client | Option | Wait indefinitely |
+| --- | --- | --- |
+| Python | `Nautilus(rpc_timeout=60)` in seconds | `rpc_timeout=None` |
+| JavaScript / TypeScript | `new Nautilus({ rpcTimeoutMs: 60_000 })` in milliseconds | `rpcTimeoutMs: null` |
+| Java | `new NautilusOptions().rpcTimeoutMs(60_000L)` in milliseconds | `rpcTimeoutMs(0L)` |
+
+The response timeout covers waiting on the engine, including streaming responses. The engine's statement timeout controls database execution separately.
+
 ## Python
 
 ### Manual Connect / Disconnect
@@ -51,21 +67,19 @@ Async Python clients expose `stream_many(...) -> AsyncIterator[...]` for large f
 
 Passing `select={...}` to `find_many`, `stream_many`, `find_first`, or `find_unique` returns generated `*Projection` values instead of full Pydantic model instances. Primary-key fields are included automatically.
 
+### Model decoding
+
+Generated clients build Pydantic models from typed engine rows. This decoding skips Pydantic validation and still converts values such as dates, decimals, UUIDs and enums to their Python types. `model_fields_set` includes a returned column even when its value is `None`. As a result, `model_dump(exclude_unset=True)` includes those columns.
+
+The client uses `orjson` for parsing engine replies when it is installed. To install the optional dependency with the CLI, run `pip install "nautilus-orm[orjson]"`.
+
 ### Sync vs Async
 
 If you use `interface = "sync"`, the client surface becomes synchronous instead of async.
 
 ### Local install behavior
 
-`nautilus generate` can also perform the target-specific local install step, but the normal workflow is still to import from the configured `output` directory directly.
-
-Prefer:
-
-```bash
-nautilus generate --schema schema.nautilus --no-install
-```
-
-The default install step copies the generated package into `site-packages/nautilus`. That is convenient for some local experiments, but it also means the generated client can shadow the separate CLI shim installed by `nautilus python install`.
+With `output` configured, import the client from the generated directory. Passing `--install`, or generating without an output directory, installs the package into `site-packages/nautilus`, where it may shadow the CLI shim from `nautilus python install`. To generate to `output` and skip the install step, pass `--no-install`.
 
 ## JavaScript / TypeScript
 
@@ -89,19 +103,13 @@ When `select` is present, TypeScript narrows the return type to the selected sca
 
 ### Local install behavior
 
-The current generation story is local-first. Import from the configured output directory. If you want generation without target-specific local install behavior, use:
-
-```bash
-nautilus generate --schema schema.nautilus --no-install
-```
-
-When you keep the default install step, Nautilus can also copy the generated files into the nearest `node_modules/nautilus`, but `output/index.js` is still the stable entry point documented here.
+With `output` configured, import from its `index.js`. Passing `--install`, or generating without an output directory, installs the package into the nearest `node_modules/nautilus`. To generate to `output` and skip the install step, pass `--no-install`.
 
 ## Rust
 
 - the generated Rust API is schema-aware rather than raw-SQL-first
-- Rust generation can emit bare sources for embedding into an existing workspace
-- `--no-install` skips the target-specific local install behavior if you only want files written to disk
+- Rust generation always writes a [complete Cargo crate](/clients/#rust), using edition 2024 and Rust 1.94 or later
+- `--no-install` skips editing the containing workspace manifest
 - async Rust clients expose `stream_many` for large forward scans
 - scalar projections use `find_many_select`, `find_first_select`, and `find_unique_select` with generated typed column accessors
 
@@ -126,6 +134,7 @@ java -cp ".:db/dist/nautilus-client.jar:db/dist/lib/*" Main
 :::
 
 - the generated Java runtime loads dotenv data before spawning the engine
+- `NautilusOptions` exposes `statementTimeoutMs`, `statementCacheCapacity` and `maxConcurrentRequests` for engine-side tuning
 - `install = true` is currently ignored for Java in the upstream runtime notes
 - `mode = "jar"` is the best fit when you want the most explicit local output story
 - `streamMany` returns a `Stream<Model>`; close it with try-with-resources when you may stop early

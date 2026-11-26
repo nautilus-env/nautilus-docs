@@ -31,7 +31,7 @@ them in the editor.
 
 ## VS Code Extension
 
-The extension lives in `tools/vscode-nautilus-schema` in the upstream repo and is distributed as a `.vsix` asset in the release bundle.
+The extension lives in `tools/vscode-nautilus-schema` in the upstream repo and is distributed as a `.vsix` asset in the release bundle. VS Code starts the language server when the workspace is trusted. Restricted Mode provides syntax highlighting and snippets.
 
 From the current release, the extension asset is:
 
@@ -47,15 +47,18 @@ From the current release, the extension asset is:
 
 The extension resolves `nautilus-lsp` in this order:
 
-1. `nautilus.lspPath`
-2. local repo debug build
-3. cached downloaded binary
-4. `nautilus-lsp` on `PATH`
-5. GitHub release download
+1. `cargo run -p nautilus-orm-lsp` in an extension development host with a Nautilus checkout and Cargo available
+2. `nautilus.lspPath` from user settings
+3. local repo debug build
+4. cached downloaded binary
+5. `nautilus-lsp` on `PATH`
+6. `nautilus-lsp` in the workspace's `node_modules/.bin`
+7. `npx` for an installed Nautilus npm package
+8. GitHub release download, verified against the published SHA-256
 
 ## Manual Binary Override
 
-If you manage the binary yourself, set:
+If you manage the binary yourself, add `nautilus.lspPath` to your VS Code user settings.
 
 ```json
 {

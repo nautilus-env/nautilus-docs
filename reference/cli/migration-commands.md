@@ -19,7 +19,7 @@ Usage: nautilus migrate generate [OPTIONS] [LABEL]
 
 ## `nautilus migrate apply`
 
-Apply all pending migration files in chronological order.
+Apply all pending migrations in chronological order. Nautilus warns if an applied migration's SQL was edited or its directory is missing when comparing the migrations on disk with the applied records.
 
 ```text
 Usage: nautilus migrate apply [OPTIONS]
@@ -48,7 +48,7 @@ Usage: nautilus migrate rollback [OPTIONS]
 
 ## `nautilus migrate status`
 
-Show pending and applied migration state.
+Show pending and applied migration state. When migrations are available locally, the output also flags applied migrations with modified SQL or a missing directory.
 
 ```text
 Usage: nautilus migrate status [OPTIONS]

@@ -16,15 +16,15 @@ Options:
 | Option | Meaning |
 | --- | --- |
 | `--schema <SCHEMA>` | Path to a schema file or directory |
-| `--no-install` | Skip automatic package installation after generation |
+| `--install` | Require the target-specific install step |
+| `--no-install` | Skip the target-specific install step |
 | `-v, --verbose` | Verbose output |
-| `--standalone` | Rust only; also generate a `Cargo.toml` next to generated sources |
+| `--standalone` | Rust only. Generate a crate that is the root of its own Cargo workspace |
 
 Notes:
 
 - the generator target is chosen from the schema’s `generator` block
-- `--standalone` matters only for `nautilus-client-rs`
-- `--no-install` is useful when you want pure file output without the target-specific local install step
+- Rust output always includes `Cargo.toml` and `src/`. By default generation adds the crate to the containing Cargo workspace if one exists. Use `--no-install` to skip editing the workspace manifest. See [Rust generation](/clients/#rust).
 - a root file follows `import` declarations; a directory assembles every `.nautilus` file directly inside it
 
 ## `nautilus validate`

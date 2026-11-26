@@ -14,9 +14,20 @@ Usage: nautilus engine serve [OPTIONS]
 | --- | --- |
 | `-s, --schema <SCHEMA>` | Schema path |
 | `--database-url <DATABASE_URL>` | Database URL override |
-| `--migrate` | Run DDL migrations before entering the request loop |
+| `--migrate` | Create missing database objects before entering the request loop |
+| `--max-connections <MAX_CONNECTIONS>` | Maximum pool size |
+| `--min-connections <MIN_CONNECTIONS>` | Minimum number of warm pooled connections |
+| `--acquire-timeout-ms <ACQUIRE_TIMEOUT_MS>` | Connection acquisition timeout |
+| `--idle-timeout-ms <IDLE_TIMEOUT_MS>` | Idle connection reap threshold |
+| `--disable-idle-timeout` | Disable idle connection reaping |
+| `--test-before-acquire <TEST_BEFORE_ACQUIRE>` | Ping pooled connections before acquisition |
+| `--statement-cache-capacity <STATEMENT_CACHE_CAPACITY>` | Per-connection statement cache capacity |
+| `--statement-timeout-ms <STATEMENT_TIMEOUT_MS>` | Time limit for a database statement |
+| `--max-concurrent-requests <MAX_CONCURRENT_REQUESTS>` | Concurrent request limit |
 
-Use it when you want to debug or launch the engine manually instead of letting generated clients manage it.
+Use this command to launch the engine manually for debugging. Use `nautilus db push` or versioned migrations to change existing tables. Python, JavaScript and Java clients launch `nautilus engine serve` themselves. See [engine lookup and timeouts](/clients/language-notes#engine-lookup-and-timeouts).
+
+A 2.0 engine accepts JSON-RPC protocol versions 1 and 2 and replies in the version requested. Version 2 row results list columns once and send rows as arrays in column order. Included rows can describe their own columns. Generated Python, JavaScript and Java clients from 2.0 require a 2.0 engine and expose the same model and projection APIs.
 
 ## `nautilus python install`
 
@@ -34,7 +45,7 @@ Notes:
 
 - after installation, the shim is intended to make `python -m nautilus` and `import nautilus` resolve to the CLI wrapper
 - this is separate from client generation
-- if you generated a Python client without `--no-install`, that client may already have been copied to `site-packages/nautilus` and can shadow the shim
+- a generated Python client installed into `site-packages/nautilus` can shadow the shim. Configure `output` and import the client from there to keep both modules accessible.
 
 ## `nautilus python uninstall`
 
@@ -60,11 +71,29 @@ Usage: nautilus studio [OPTIONS]
 | --- | --- |
 | `--update` | Download the latest Studio release again before starting |
 | `--uninstall` | Remove the locally cached Studio release files |
+| `--host <HOST>` | Listen address, default `127.0.0.1` |
+| `--port <PORT>` | Listen port, using Next.js's default when omitted |
 
 Studio runtime notes from the current implementation:
 
 - Node.js is required
 - npm is required
 - the CLI downloads a platform-specific release asset from the configured Studio GitHub repo
-- it installs runtime dependencies from `package-lock.json` when needed
-- it launches the app from the current project directory
+- it verifies the archive's SHA-256 and installs runtime dependencies from `package-lock.json` with lifecycle scripts disabled
+- it launches the app from the current project directory. Anyone who can reach the listen address can read and change the database.
+
+## `nautilus update`
+
+Update the CLI through the channel that installed the running binary. If the same channel installed `nautilus-lsp`, the command updates it too.
+
+```text
+Usage: nautilus update [OPTIONS] [VERSION]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `VERSION` | Target release. Omit it for the latest release. An older version may also be requested. |
+| `--check` | Show the planned commands and check package availability |
+| `-y, --yes` | Skip the confirmation prompt. Required to apply an update without a terminal. |
+
+The updater recognizes pip, pipx, uv, global npm, Cargo, the Nautilus installer scripts and Homebrew. Homebrew follows the version available in its formula. Omit `VERSION` for Homebrew installs. For project-managed npm or Python dependencies and MSI installs, the updater prints the corresponding command for you to run. For an unrecognized installation it prints commands for the available channels. A build in a Cargo `target` directory is updated by rebuilding it with Cargo.

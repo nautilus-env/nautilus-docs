@@ -72,7 +72,7 @@ Options:
 nautilus migrate status --schema schema.nautilus
 ```
 
-This tells you which migrations are already applied and which are still pending.
+This tells you which migrations are already applied and which are still pending. When the local directory contains migrations, `migrate status` and `migrate apply` compare them with the recorded migrations and report edited SQL or missing migration directories.
 
 ### 5. Roll back if needed
 

@@ -22,6 +22,8 @@ npm install @y0gm4/nautilus-orm
 cargo install nautilus-orm
 ```
 
+Building Nautilus or a newly generated Rust client requires Rust 1.94 or later.
+
 ### Platform installer scripts
 
 macOS or Linux:
@@ -42,6 +44,8 @@ powershell -ExecutionPolicy Bypass -c "irm https://github.com/nautilus-env/nauti
 nautilus --version
 ```
 
+On Nautilus 2.0 and later, use `nautilus update --check` to preview a CLI update. See the [update command](/reference/cli/runtime-and-tools#nautilus-update) for supported install channels and options.
+
 ## A Minimal First Schema
 
 If you want to start from scratch create a new file named `*.nautilus`, this is the smallest useful shape:
@@ -55,7 +59,7 @@ datasource db {
 
 generator client {
   provider  = "nautilus-client-py"
-  output    = "./db"      // Optional: defaults to your language's modules directory
+  output    = "./db"       // Generate a package you can import locally
   interface = "async"     // Optional: defaults to "sync" if supported by the client
 }
 

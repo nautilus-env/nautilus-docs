@@ -46,6 +46,8 @@ Usage: nautilus db pull [OPTIONS]
 | `--model-case <auto|snake|pascal>` | Naming mode for generated model names |
 | `--field-case <auto|snake|pascal>` | Naming mode for generated field names |
 
+The database URL override also accepts `env(NAME)`, including variables loaded from `.env`.
+
 ## `nautilus db drop`
 
 Drop all tables without recreating them.

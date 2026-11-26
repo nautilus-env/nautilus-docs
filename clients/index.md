@@ -72,19 +72,27 @@ The normal consumption path is to import from the generated `index.js` entry poi
 
 ### Rust
 
+Nautilus always writes a complete `nautilus-client` crate with `Cargo.toml` and `src/`. The manifest uses the Rust 2024 edition and depends on Nautilus crates from crates.io at the generator's version.
+
 #### Integrated workspace mode
 
-This is the normal mode. Nautilus writes Rust sources into the configured output path and expects you to integrate them into your existing project or workspace.
+By default, Nautilus adds the output directory to the containing Cargo workspace's `members`. Without a containing workspace, it writes the crate and reports a warning. `--install` requires a workspace in this mode. `--no-install` skips the membership edit.
+
+Add a path dependency from the crate that uses the client. For a sibling output directory named `db`, use:
+
+```toml
+[dependencies]
+db = { package = "nautilus-client", path = "../db" }
+```
 
 #### Standalone mode
 
-Use the CLI flag when you want Nautilus to also emit a `Cargo.toml`:
+Use `--standalone` to give the generated crate its own `[workspace]`. It can build on its own and cannot be a member of another workspace.
 
 ```bash
 nautilus generate --schema schema.nautilus --standalone
 ```
 
-`--standalone` is meaningful only for the Rust target.
 
 Generated Rust delegates also include typed column accessors for scalar projections and `stream_many` on async clients.
 Rust clients also generate an `events` runtime with typed CRUD event contexts and registration support.

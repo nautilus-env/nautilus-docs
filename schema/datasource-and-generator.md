@@ -251,5 +251,5 @@ Important practical notes:
 
 - generated clients are local artifacts, not published packages
 - Python and JS are normally consumed directly from the generated output directory
-- Rust can generate into an existing workspace or use `--standalone`
+- Rust always writes a [Cargo crate](/clients/#rust). By default it joins a containing workspace. `--standalone` gives the crate its own workspace.
 - Java writes a Maven module by default and can also write a plain jar bundle when `mode = "jar"`

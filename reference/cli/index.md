@@ -14,11 +14,13 @@ Top-level help currently reports:
 | `engine` | Engine runtime commands |
 | `python` | Python shim install/uninstall |
 | `studio` | Nautilus Studio lifecycle management |
+| `update` | Update the CLI through its installation channel |
 
 ## Common CLI Rules
 
 - `--schema` is optional on schema-based commands because Nautilus auto-detects the first `.nautilus` file in the current directory
-- `--database-url` overrides datasource connection settings
+- `--database-url` overrides datasource connection settings. Schema-based `db` commands and `migrate` load `.env` before resolving the connection. `db seed` uses the process environment.
+- Connection errors surface the underlying cause and redact credentials in database URLs.
 - generation behavior is target-specific and can be adjusted with `--no-install`
 
 ## Command Pages
