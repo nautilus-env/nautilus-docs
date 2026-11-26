@@ -20,11 +20,12 @@ These examples assume a schema similar to the `User`, `Profile`, `Post`,
 General rules:
 
 - use logical schema field names, not raw database column names from `@map`
-- `select` and `include` are mutually exclusive
+- `select` is mutually exclusive with `include` and with `omit`
 - Python, JavaScript / TypeScript, and Java projection payloads include requested scalar fields plus primary-key fields
 - Rust typed projections return the exact column tuple passed to the projection method
 - Python and JavaScript / TypeScript accept `select` on normal read and streaming methods
 - Rust and Java keep full-model reads separate from projection reads; use the dedicated projection methods instead of passing `select` to model-returning methods
+- `where` rejects unknown fields, including in logical groups and relation filters
 - `cursor` must contain all primary-key fields for the target model
 - `chunk_size` / `chunkSize` is exposed in Python, JS, and Java; the current Rust client supports cursor pagination but not chunk-size tuning
 - streaming reads are intended for forward scans and exports; use buffered reads for backward pagination or relation-heavy include graphs
@@ -32,6 +33,8 @@ General rules:
 - some mutation return types differ by language: Python and JS can switch between rows and counts on some methods, while Rust and Java use fixed return shapes
 
 ## `find_many` / `findMany`
+
+Offset pagination uses `skip` and `take`. On MySQL and SQLite, and on PostgreSQL through `skip: 1000`, different offsets can reuse the same prepared statement. PostgreSQL plans deeper offsets separately. On PostgreSQL, eligible `in` and `notIn` lists with at least ten values bind as one array. Lists containing `null` and types without an array binding, such as JSON and vector fields, use individual parameters.
 
 Complex filters, ordering, and offset pagination:
 
@@ -295,6 +298,110 @@ List<Order> previousPage = client.order().findMany(q -> q
 :::
 
 `find_many` / `findMany` also accepts `distinct`. On PostgreSQL this maps to `DISTINCT ON (...)`; on SQLite and MySQL it becomes plain `SELECT DISTINCT`, so it is most predictable when paired with a narrow projection.
+
+## Case-Insensitive String Filters
+
+Set `mode: "insensitive"` on a string filter to compare both sides with `LOWER`. The mode applies to every operator in that field's filter. Omit `mode` or use `"default"` to follow the provider's standard comparison behavior. SQLite folds ASCII letters only.
+
+::: code-group
+
+```python [Python]
+users = await client.user.find_many(
+    where={"email": {"equals": "Alice@Example.com", "mode": "insensitive"}},
+)
+```
+
+```typescript [JavaScript / TypeScript]
+const users = await client.user.findMany({
+  where: { name: { contains: 'smith', mode: 'insensitive' } },
+});
+```
+
+:::
+
+The mode works on `String`, `Char`, `VarChar` and `Citext`. Use it in relation and include filters, counts, mutations, and `having` on grouped text fields or their `_min` or `_max`. Java exposes operators such as `nameContainsIgnoreCase(...)`. Rust provides `eq_ignore_case`, `contains_ignore_case`, `starts_with_ignore_case` and `ends_with_ignore_case` on string columns.
+
+## List Filters and Updates
+
+A scalar or enum list such as `tags String[]` can be filtered by its contents. Use relation predicates such as `some` on a to-many relation.
+
+| JavaScript / TypeScript | Python | Meaning |
+| --- | --- | --- |
+| `has` | `has` | Contains the given element |
+| `hasEvery` | `has_every` | Contains every supplied element. An empty operand matches every row. |
+| `hasSome` | `has_some` | Contains any supplied element. An empty operand matches zero rows. |
+| `isEmpty` | `is_empty` | `true` matches empty lists and `false` matches nonempty lists |
+
+```typescript
+const posts = await client.post.findMany({
+  where: { tags: { hasEvery: ['rust', 'async'] } },
+});
+await client.post.update({
+  where: { id: 1 },
+  data: { tags: { push: ['release', 'docs'] } },
+});
+```
+
+An update accepts `{ set: [...] }` to replace a list or `{ push: value }` to append one element or a list of elements. The database appends to the value stored when the update runs. A list left `NULL` is treated as empty for filters and `push`. Use a plain list in creates.
+
+Java generates methods such as `tagsHas(...)`, `tagsHasEvery(...)`, `tagsHasSome(...)`, `tagsIsEmpty(...)` and `tagsPush(...)`. Rust exposes `has`, `has_every`, `has_some`, `is_empty` and `is_not_empty` on the list column, and `ListUpdate::Set` and `ListUpdate::Push` in update inputs.
+
+PostgreSQL can use a GIN index for containment or overlap on native arrays. JSON-backed lists compare elements as JSON values, so the stored spelling of text values, including serialized timestamps and decimals, matters. Lists of composite types, `Json`, `Jsonb`, `Xml`, `Bytes`, `Hstore`, vectors and spatial types support `isEmpty` and whole-list replacement.
+
+## Relation Counts
+
+Use `_count` to return counts for to-many relations without loading their rows. `_count: true` counts every to-many relation. Use `_count: { select: { ... } }` to name the relations and optionally pass a `where` filter for each.
+
+::: code-group
+
+```python [Python]
+users = await client.user.find_many(
+    include={"_count": {"select": {"posts": {"where": {"published": True}}}}},
+    order_by=[{"posts": {"_count": "desc"}}, {"id": "asc"}],
+)
+for user in users:
+    print(user.relation_count.posts)
+```
+
+```typescript [JavaScript / TypeScript]
+const users = await client.user.findMany({
+  select: { name: true, _count: { select: { posts: true } } },
+  orderBy: [{ posts: { _count: 'desc' } }, { id: 'asc' }],
+});
+for (const user of users) console.log(user._count.posts);
+```
+
+:::
+
+`_count` works in `include` and in `select`. Selecting only `_count` still returns the primary key. Included relations can request their own counts through a nested `include`. Relation count ordering also works inside an include and uses the total count for that relation, independently of any filter on the returned counts.
+
+Java exposes counts through `relationCount()` and accepts `relationCount(...)` in its include and projection builders. Order by a relation count with `posts(r -> r.count(SortOrder.DESC))` in the generated ordering builder. Rust exposes `_count` on the model, accepts `RelationCounts` in read arguments, and uses `OrderBy::by_relation_count(...)` for ordering. Rust requires the embedded engine for reads with relation counts or count ordering. `EngineMode::Never` and typed Rust projection methods reject that combination.
+
+## Omitting Result Fields
+
+Use [`@omit`](/schema/models-relations-and-attributes#omit) to leave a field out of model results by default. An `omit` map with `true` hides a field for that operation. Use `false` to restore a field marked `@omit`, or name the field explicitly in a `select` projection.
+
+::: code-group
+
+```python [Python]
+user = await client.user.find_unique(
+    where={"id": 1},
+    omit={"password_hash": False, "bio": True},
+)
+```
+
+```typescript [JavaScript / TypeScript]
+const user = await client.user.findUnique({
+  where: { id: 1 },
+  omit: { passwordHash: false, bio: true },
+});
+```
+
+:::
+
+Python, JavaScript and Java expose `omit` on model reads, relation includes and writes that return rows. Java uses an `Omit` builder, for example `omit(o -> o.passwordHash(false))`. An `omit` map cannot be combined with `select`. The primary key always remains available, and relation fields belong in `include`.
+
+An omitted field is absent from a JavaScript result. Python reads it as `None` and excludes it from `model_fields_set`. Java reads it as `null`, including omitted lists. The Rust model uses `Option` for fields declared `@omit` and returns `None` for them. Use a typed `find_*_select` projection to read one explicitly.
 
 ## Buffered vs Streaming Reads
 
@@ -792,7 +899,37 @@ List<User> seeded = client.user().createMany(List.of(
 
 :::
 
-Python and JS batch inserts normalize each entry through the same create-data pipeline used by `create`. Rust batch inserts are stricter today because `*CreateEntry` mirrors the generated scalar row shape directly.
+Batch rows may supply different fields. An omitted field uses its database default. On SQLite, consecutive rows with the same fields share an insert, since SQLite has no per-cell `DEFAULT` in `VALUES`. A batch that needs multiple engine statements rolls them back together if any fails. A model with a default for every required field can be created with empty `data`.
+
+Enable duplicate skipping to keep rows whose primary and unique keys do not collide with stored rows or successful entries earlier in the batch. Other constraint failures still fail the operation. Returned rows and the engine's inserted count reflect successful inserts. MySQL supports returning those rows through a read-back on the writing connection.
+
+::: code-group
+
+```python [Python]
+seeded = await client.user.create_many(
+    [
+        {"email": "alice@example.com", "username": "alice", "name": "Alice"},
+        {"email": "bob@example.com", "username": "bob", "name": "Bob", "role": "ADMIN"},
+    ],
+    skip_duplicates=True,
+)
+```
+
+```typescript [JavaScript / TypeScript]
+const seeded = await client.user.createMany({
+  data: [
+    { email: 'alice@example.com', username: 'alice', name: 'Alice' },
+    { email: 'bob@example.com', username: 'bob', name: 'Bob', role: 'ADMIN' },
+  ],
+  skipDuplicates: true,
+});
+```
+
+:::
+
+Java exposes `createManySkipDuplicates(...)`. Rust exposes `create_many_skip_duplicates(...)` with generated `*CreateEntry` structs. On MySQL the Rust variant requires the embedded engine and rejects `EngineMode::Never`.
+
+Use scalar fields in each batch row. To write relations, use [nested writes](#nested-relation-writes). A nested `createMany` accepts only its `data` argument.
 
 ## Nested Relation Writes
 
@@ -878,6 +1015,8 @@ Rust and Java generate typed nested-write inputs and builders. The current
 Python `TypedDict` and TypeScript `CreateInput` declarations still describe only
 scalar input fields, so strictly type-checked Python or TypeScript code must
 widen the generated input type locally for relation keys.
+
+Nested `createMany` accepts a `data` array. Use top-level `createMany` for duplicate skipping.
 
 The operations available depend on which side owns the foreign key:
 

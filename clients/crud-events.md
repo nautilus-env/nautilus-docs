@@ -34,6 +34,8 @@ bulk operations in clients that expose count-returning writes.
 
 ## Generated Context
 
+The `createMany` event arguments include `skipDuplicates` in JavaScript and `skip_duplicates` in Python, reflecting the duplicate policy for the batch.
+
 Every handler receives a generated `CrudEventContext` with the same conceptual
 fields in each language:
 

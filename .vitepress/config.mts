@@ -10,7 +10,8 @@ const docsSidebar = [
     text: 'Getting Started',
     items: [
       { text: 'Install and First Run', link: '/guide/getting-started' },
-      { text: 'How Nautilus Works', link: '/guide/how-nautilus-works' }
+      { text: 'How Nautilus Works', link: '/guide/how-nautilus-works' },
+      { text: 'Upgrade to 2.0', link: '/guide/upgrade-to-2' }
     ]
   },
   {

@@ -227,7 +227,7 @@ Leaves a field out of generated model results by default, including included row
 passwordHash String @omit
 ```
 
-The field remains part of the schema. A read can request it explicitly with `select` or restore it with `omit: { passwordHash: false }` where the client exposes an `omit` argument. `@omit` is disallowed on primary keys, relation fields, fields marked `@ignore` and fields inside a composite type. See the [Query API](/clients/query-api).
+The field remains part of the schema. A read can request it explicitly with `select` or restore it with `omit: { passwordHash: false }` where the client exposes an `omit` argument. `@omit` is disallowed on primary keys, relation fields, fields marked `@ignore` and fields inside a composite type. See [Omitting result fields](/clients/query-api#omitting-result-fields).
 
 ### `@relation(...)`
 
