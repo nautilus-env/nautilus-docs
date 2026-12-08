@@ -250,7 +250,7 @@ user_stream: AsyncIterator[UserProjection] = client.user.stream_many(
 )
 
 async for user in user_stream:
-    print(user.email)
+    print(user["email"])
 ```
 
 ```typescript [JavaScript / TypeScript]

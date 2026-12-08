@@ -2,8 +2,10 @@
 
 The generated clients expose the same overall query surface in Python, JavaScript / TypeScript, Rust, and Java. The exact call shape is language-native, so the examples below show each method family in all supported targets.
 
-These examples assume a schema similar to the `User`, `Profile`, `Post`,
-`Order`, and `OrderItem` models used throughout the Nautilus examples.
+The [SQLite example](#sqlite-example-schema-and-data) provides a complete
+schema and seed data for trying `omit`, string and list filters, relation
+counts, duplicate skipping, raw SQL and query events. Other snippets use
+models such as `Profile`, `Order` and `OrderItem` to illustrate the API.
 
 ## Query Surface
 
@@ -11,7 +13,7 @@ These examples assume a schema similar to the `User`, `Profile`, `Post`,
 | --- | --- | --- | --- | --- |
 | Reads | `find_many`, `find_first`, `find_unique`, `find_first_or_throw`, `find_unique_or_throw` | `findMany`, `findFirst`, `findUnique`, `findFirstOrThrow`, `findUniqueOrThrow` | `find_many`, `find_first`, `find_unique`, `find_first_or_throw`, `find_unique_or_throw` | `findMany`, `findFirst`, `findUnique`, `findFirstOrThrow`, `findUniqueOrThrow` |
 | Streaming reads | `stream_many` on async clients | `streamMany` | `stream_many` on async clients | `streamMany` |
-| Scalar projections | `select=...` returns `*Projection` objects | `select` narrows the returned object type | `find_many_select`, `find_first_select`, `find_unique_select` | `findManySelect`, `findFirstSelect`, `findUniqueSelect`, `streamManySelect` |
+| Scalar projections | `select=...` returns dictionaries typed as `*Projection` | `select` narrows the returned object type | `find_many_select`, `find_first_select`, `find_unique_select` | `findManySelect`, `findFirstSelect`, `findUniqueSelect`, `streamManySelect` |
 | Writes | `create`, `create_many`, `update`, `update_many`, `delete`, `delete_many`, `upsert` | `create`, `createMany`, `update`, `updateMany`, `delete`, `deleteMany`, `upsert` | `create`, `create_many`, `update`, `update_many`, `delete`, `delete_many`, `delete_many_count`, `upsert` | `create`, `createMany`, `update`, `updateMany`, `delete`, `deleteMany`, `upsert` |
 | Aggregation | `count`, `aggregate`, `group_by` | `count`, `aggregate`, `groupBy` | `count`, `aggregate`, `group_by` | `count`, `aggregate`, `groupBy` |
 | Diagnostics | `explain`, `client.metrics` | `explain`, `client.$metrics` | `explain`, `client.metrics` | `explain`, `client.metrics` |
@@ -300,22 +302,193 @@ List<Order> previousPage = client.order().findMany(q -> q
 
 `find_many` / `findMany` also accepts `distinct`. On PostgreSQL this maps to `DISTINCT ON (...)`; on SQLite and MySQL it becomes plain `SELECT DISTINCT`, so it is most predictable when paired with a narrow projection.
 
+## SQLite Example Schema and Data
+
+In a new directory, save this as `schema.nautilus`. `User.passwordHash` is
+stored in the database with `@omit` so you can compare which fields each
+query returns. `Post` gives the same example a relation to count and a list
+to filter.
+
+```prisma
+datasource db {
+  provider = "sqlite"
+  url      = "sqlite://./query-examples.db?mode=rwc"
+}
+
+generator client {
+  provider = "nautilus-client-js"
+  output   = "./db"
+}
+
+model User {
+  id           Int    @id @default(autoincrement())
+  email        String @unique
+  name         String
+  bio          String @default("")
+  passwordHash String @omit @map("password_hash")
+  posts        Post[]
+
+  @@map("users")
+}
+
+model Post {
+  id        Int      @id @default(autoincrement())
+  title     String   @unique
+  published Boolean  @default(false)
+  tags      String[] @store(json)
+  authorId  Int      @map("author_id")
+  author    User     @relation(fields: [authorId], references: [id])
+
+  @@map("posts")
+}
+```
+
+For Python, replace the generator's provider with `"nautilus-client-py"`
+and add `interface = "async"` inside the block. The rest of the schema
+is the same.
+
+Save these rows in `seed.sql`. The password hashes are sample strings.
+
+```sql
+INSERT INTO users (id, email, name, bio, password_hash) VALUES
+  (1, 'Alice@Example.com', 'Alice', 'Writes release notes', 'demo-hash-alice'),
+  (2, 'bob@example.com', 'Bob', 'Tests SQLite', 'demo-hash-bob');
+
+INSERT INTO posts (id, title, published, tags, author_id) VALUES
+  (1, 'Release notes', 1, '["rust", "async"]', 1),
+  (2, 'Draft notes',   0, '["docs"]',          1),
+  (3, 'SQLite tips',   0, '["sqlite"]',        2);
+```
+
+Create the database, generate the chosen client and insert the seed rows.
+Run the seed command once for a fresh database.
+
+```bash
+nautilus db push --schema schema.nautilus --no-generate
+nautilus generate --schema schema.nautilus --no-install
+nautilus db seed seed.sql --schema schema.nautilus
+```
+
+Run the queries inside a connected client. For JavaScript, put the snippet
+inside `try` in `demo.mjs` and run `node demo.mjs`. For Python, indent the
+snippet inside `async with` in `demo.py` and run `python demo.py`.
+The write examples show the result of running each write once on the seed data.
+
+::: code-group
+
+```javascript [JavaScript]
+import { Nautilus } from './db/index.js';
+
+const client = new Nautilus();
+await client.connect();
+try {
+  // Paste a query example here.
+} finally {
+  await client.disconnect();
+}
+```
+
+```python [Python]
+import asyncio
+from db import Nautilus
+
+async def main():
+    async with Nautilus() as client:
+        # Paste a query example here.
+        pass
+
+asyncio.run(main())
+```
+
+:::
+
+## Omitting Result Fields
+
+In the schema above, `passwordHash String @omit` leaves the hash out of model
+results by default. A query can hide another field with `true` and bring a
+field marked `@omit` back with `false`. A `select` projection can also request
+the field explicitly.
+
+::: code-group
+
+```javascript [JavaScript]
+const where = { id: 1 };
+
+console.log(await client.user.findUnique({ where }));
+// { id: 1, email: 'Alice@Example.com', name: 'Alice', bio: 'Writes release notes' }
+
+console.log(await client.user.findUnique({ where, omit: { bio: true } }));
+// { id: 1, email: 'Alice@Example.com', name: 'Alice' }
+
+console.log(await client.user.findUnique({
+  where,
+  omit: { bio: true, passwordHash: false },
+}));
+// { id: 1, email: 'Alice@Example.com', name: 'Alice', passwordHash: 'demo-hash-alice' }
+
+console.log(await client.user.findUnique({ where, select: { name: true } }));
+// { id: 1, name: 'Alice' }
+```
+
+```python [Python]
+where = {"id": 1}
+
+user = await client.user.find_unique(where=where)
+print(user.model_dump(exclude_unset=True))
+# {'id': 1, 'email': 'Alice@Example.com', 'name': 'Alice', 'bio': 'Writes release notes'}
+
+compact = await client.user.find_unique(where=where, omit={"bio": True})
+print(compact.model_dump(exclude_unset=True))
+# {'id': 1, 'email': 'Alice@Example.com', 'name': 'Alice'}
+
+with_hash = await client.user.find_unique(
+    where=where, omit={"bio": True, "password_hash": False}
+)
+print(with_hash.model_dump(exclude_unset=True))
+# {'id': 1, 'email': 'Alice@Example.com', 'name': 'Alice', 'password_hash': 'demo-hash-alice'}
+
+projected = await client.user.find_unique(where=where, select={"name": True})
+print(projected["id"], projected["name"])
+# 1 Alice
+```
+
+:::
+
+The primary key stays in every result. Pass either `select` or `omit` for
+a given query. Python, JavaScript and Java also accept `omit` on relation
+includes and on writes that return rows. For example, use
+`include: { author: { omit: { bio: true } } }` on post 1 to return Alice
+without her bio or password hash.
+
+An omitted field is absent from a JavaScript result. Python assigns it
+`None` and excludes it from `model_fields_set`. Java uses `null` and
+exposes an `Omit` builder, for example `omit(o -> o.passwordHash(false))`.
+Rust models use `Option` for fields declared `@omit`. A typed
+`find_*_select` projection can read the field explicitly.
+
 ## Case-Insensitive String Filters
 
 Set `mode: "insensitive"` on a string filter to compare both sides with `LOWER`. The mode applies to every operator in that field's filter. Omit `mode` or use `"default"` to follow the provider's standard comparison behavior. SQLite folds ASCII letters only.
+
+In the [seed data](#sqlite-example-schema-and-data), Alice's email is stored
+as `Alice@Example.com`. This lookup matches it using lowercase input.
 
 ::: code-group
 
 ```python [Python]
 users = await client.user.find_many(
-    where={"email": {"equals": "Alice@Example.com", "mode": "insensitive"}},
+    where={"email": {"equals": "alice@example.com", "mode": "insensitive"}},
 )
+print([user.email for user in users])
+# ['Alice@Example.com']
 ```
 
-```typescript [JavaScript / TypeScript]
+```javascript [JavaScript]
 const users = await client.user.findMany({
-  where: { name: { contains: 'smith', mode: 'insensitive' } },
+  where: { email: { equals: 'alice@example.com', mode: 'insensitive' } },
 });
+console.log(users.map((user) => user.email));
+// ['Alice@Example.com']
 ```
 
 :::
@@ -333,15 +506,39 @@ A scalar or enum list such as `tags String[]` can be filtered by its contents. U
 | `hasSome` | `has_some` | Contains any supplied element. An empty operand matches zero rows. |
 | `isEmpty` | `is_empty` | `true` matches empty lists and `false` matches nonempty lists |
 
-```typescript
+In the [seed data](#sqlite-example-schema-and-data), only `Release notes`
+has both `rust` and `async`. Append a tag and inspect the saved list.
+
+::: code-group
+
+```javascript [JavaScript]
 const posts = await client.post.findMany({
   where: { tags: { hasEvery: ['rust', 'async'] } },
 });
-await client.post.update({
-  where: { id: 1 },
-  data: { tags: { push: ['release', 'docs'] } },
+console.log(posts.map((post) => post.title));
+// ['Release notes']
+
+const [updated] = await client.post.update({
+  where: { title: 'Release notes' },
+  data: { tags: { push: 'release' } },
 });
+console.log(updated.tags);
+// ['rust', 'async', 'release']
 ```
+
+```python [Python]
+posts = await client.post.find_many(where={"tags": {"has_every": ["rust", "async"]}})
+print([post.title for post in posts])
+# ['Release notes']
+
+(updated,) = await client.post.update(
+    where={"title": "Release notes"}, data={"tags": {"push": ["release"]}}
+)
+print(updated.tags)
+# ['rust', 'async', 'release']
+```
+
+:::
 
 An update accepts `{ set: [...] }` to replace a list or `{ push: value }` to append one element or a list of elements. The database appends to the value stored when the update runs. A list left `NULL` is treated as empty for filters and `push`. Use a plain list in creates.
 
@@ -353,6 +550,10 @@ PostgreSQL can use a GIN index for containment or overlap on native arrays. JSON
 
 Use `_count` to return counts for to-many relations without loading their rows. `_count: true` counts every to-many relation. Use `_count: { select: { ... } }` to name the relations and optionally pass a `where` filter for each.
 
+In the [seed data](#sqlite-example-schema-and-data), Alice has two posts
+and Bob has one. Only Alice has a published post. This query shows the
+published counts while sorting by the total number of posts.
+
 ::: code-group
 
 ```python [Python]
@@ -361,15 +562,22 @@ users = await client.user.find_many(
     order_by=[{"posts": {"_count": "desc"}}, {"id": "asc"}],
 )
 for user in users:
-    print(user.relation_count.posts)
+    print(user.name, user.relation_count.posts)
+# Alice 1
+# Bob 0
 ```
 
-```typescript [JavaScript / TypeScript]
+```javascript [JavaScript]
 const users = await client.user.findMany({
-  select: { name: true, _count: { select: { posts: true } } },
+  select: {
+    name: true,
+    _count: { select: { posts: { where: { published: true } } } },
+  },
   orderBy: [{ posts: { _count: 'desc' } }, { id: 'asc' }],
 });
-for (const user of users) console.log(user._count.posts);
+for (const user of users) console.log(user.name, user._count.posts);
+// Alice 1
+// Bob 0
 ```
 
 :::
@@ -377,32 +585,6 @@ for (const user of users) console.log(user._count.posts);
 `_count` works in `include` and in `select`. Selecting only `_count` still returns the primary key. Included relations can request their own counts through a nested `include`. Relation count ordering also works inside an include and uses the total count for that relation, independently of any filter on the returned counts.
 
 Java exposes counts through `relationCount()` and accepts `relationCount(...)` in its include and projection builders. Order by a relation count with `posts(r -> r.count(SortOrder.DESC))` in the generated ordering builder. Rust exposes `_count` on the model, accepts `RelationCounts` in read arguments, and uses `OrderBy::by_relation_count(...)` for ordering. Rust requires the embedded engine for reads with relation counts or count ordering. `EngineMode::Never` and typed Rust projection methods reject that combination.
-
-## Omitting Result Fields
-
-Use [`@omit`](/schema/models-relations-and-attributes#omit) to leave a field out of model results by default. An `omit` map with `true` hides a field for that operation. Use `false` to restore a field marked `@omit`, or name the field explicitly in a `select` projection.
-
-::: code-group
-
-```python [Python]
-user = await client.user.find_unique(
-    where={"id": 1},
-    omit={"password_hash": False, "bio": True},
-)
-```
-
-```typescript [JavaScript / TypeScript]
-const user = await client.user.findUnique({
-  where: { id: 1 },
-  omit: { passwordHash: false, bio: true },
-});
-```
-
-:::
-
-Python, JavaScript and Java expose `omit` on model reads, relation includes and writes that return rows. Java uses an `Omit` builder, for example `omit(o -> o.passwordHash(false))`. An `omit` map cannot be combined with `select`. The primary key always remains available, and relation fields belong in `include`.
-
-An omitted field is absent from a JavaScript result. Python reads it as `None` and excludes it from `model_fields_set`. Java reads it as `null`, including omitted lists. The Rust model uses `Option` for fields declared `@omit` and returns `None` for them. Use a typed `find_*_select` projection to read one explicitly.
 
 ## Buffered vs Streaming Reads
 
@@ -493,7 +675,7 @@ summaries = await client.user.find_many(
 )
 
 for user in summaries:
-    print(user.email)
+    print(user["email"])
 ```
 
 ```typescript [JavaScript / TypeScript]
@@ -912,26 +1094,39 @@ default for every required field can be created with empty `data`.
 
 Enable duplicate skipping to keep rows whose primary and unique keys do not collide with stored rows or successful entries earlier in the batch. Other constraint failures still fail the operation. Returned rows and the engine's inserted count reflect successful inserts. MySQL supports returning those rows through a read-back on the writing connection.
 
+With the [SQLite example](#sqlite-example-schema-and-data), `Release notes`
+already exists, so its unique title skips that row. The two new posts are
+returned. `Project roadmap` uses the `published` default, while
+`Upgrade checklist` sets it explicitly.
+
 ::: code-group
 
 ```python [Python]
-seeded = await client.user.create_many(
+seeded = await client.post.create_many(
     [
-        {"email": "alice@example.com", "username": "alice", "name": "Alice"},
-        {"email": "bob@example.com", "username": "bob", "name": "Bob", "role": "ADMIN"},
+        {"title": "Release notes", "author_id": 1, "tags": ["docs"]},
+        {"title": "Project roadmap", "author_id": 1, "tags": ["planning"]},
+        {"title": "Upgrade checklist", "author_id": 1, "tags": ["release"], "published": True},
     ],
     skip_duplicates=True,
+    return_data=True,
 )
+print([(post.title, post.published) for post in seeded])
+# [('Project roadmap', False), ('Upgrade checklist', True)]
 ```
 
-```typescript [JavaScript / TypeScript]
-const seeded = await client.user.createMany({
+```javascript [JavaScript]
+const seeded = await client.post.createMany({
   data: [
-    { email: 'alice@example.com', username: 'alice', name: 'Alice' },
-    { email: 'bob@example.com', username: 'bob', name: 'Bob', role: 'ADMIN' },
+    { title: 'Release notes', authorId: 1, tags: ['docs'] },
+    { title: 'Project roadmap', authorId: 1, tags: ['planning'] },
+    { title: 'Upgrade checklist', authorId: 1, tags: ['release'], published: true },
   ],
   skipDuplicates: true,
+  returnData: true,
 });
+console.log(seeded.map((post) => [post.title, post.published]));
+// [['Project roadmap', false], ['Upgrade checklist', true]]
 ```
 
 :::
@@ -1692,34 +1887,49 @@ Bind values as separate arguments. SQL strings use `$1`, `$2`, and so on
 on PostgreSQL and `?` on MySQL and SQLite. A JavaScript tagged template or
 Python 3.14 t-string supplies the provider's placeholders for you.
 
+These statements read Alice's original name from the
+[SQLite example](#sqlite-example-schema-and-data), then change it to
+`Alice Rossi`. The update reports one matched row.
+
 ::: code-group
 
 ```python [Python]
-rows = await client.query_raw(
-    "SELECT email, role FROM users WHERE email = $1", email
-)
+email = "Alice@Example.com"
+rows = await client.query_raw("SELECT name FROM users WHERE email = ?", email)
+print(rows)
+# [{'name': 'Alice'}]
+
 changed = await client.execute_raw(
-    "UPDATE users SET name = $1 WHERE email = $2", name, email
+    "UPDATE users SET name = ? WHERE email = ?", "Alice Rossi", email
 )
+print(changed)
+# 1
 ```
 
-```typescript [JavaScript / TypeScript]
-const rows = await client.$queryRaw<{ email: string; role: string }>`
-  SELECT email, role FROM users WHERE email = ${email}
+```javascript [JavaScript]
+const email = 'Alice@Example.com';
+const rows = await client.$queryRaw`
+  SELECT name FROM users WHERE email = ${email}
 `;
+console.log(rows);
+// [{ name: 'Alice' }]
+
 const changed = await client.$executeRaw`
-  UPDATE users SET name = ${name} WHERE email = ${email}
+  UPDATE users SET name = ${'Alice Rossi'} WHERE email = ${email}
 `;
+console.log(changed);
+// 1
 ```
 
 ```rust [Rust]
+let email = "Alice@Example.com";
 let rows = client
-    .query_raw("SELECT email, role FROM users WHERE email = $1", vec![email.clone().into()])
+    .query_raw("SELECT name FROM users WHERE email = ?", vec![email.into()])
     .await?;
 let changed = client
     .execute_raw(
-        "UPDATE users SET name = $1 WHERE email = $2",
-        vec![name.into(), email.into()],
+        "UPDATE users SET name = ? WHERE email = ?",
+        vec!["Alice Rossi".into(), email.into()],
     )
     .await?;
 ```
@@ -1728,11 +1938,12 @@ let changed = client
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 
+String email = "Alice@Example.com";
 List<JsonNode> rows = client.queryRaw(
-    "SELECT email, role FROM users WHERE email = ?", email
+    "SELECT name FROM users WHERE email = ?", email
 ).join();
 long changed = client.executeRaw(
-    "UPDATE users SET name = ? WHERE email = ?", name, email
+    "UPDATE users SET name = ? WHERE email = ?", "Alice Rossi", email
 ).join();
 ```
 
@@ -1758,13 +1969,21 @@ and request and transaction IDs when available. They arrive before the query
 response. Keep callbacks brief because they run on the client's response
 reader. Bound values can contain application data.
 
+Run this with the [SQLite example](#sqlite-example-schema-and-data). The
+listener prints the duration and SQL for the lookup it wraps. The SQL text
+contains the `?` placeholder for the email.
+
 ::: code-group
 
-```typescript [JavaScript / TypeScript]
+```javascript [JavaScript]
 const unsubscribe = client.$on('query', (event) => {
-  console.log(event.durationMs, event.sql);
+  console.log(`${event.durationMs.toFixed(2)} ms  ${event.sql}`);
 });
-// Call unsubscribe() when you no longer need events.
+try {
+  await client.$queryRaw`SELECT name FROM users WHERE email = ${'Alice@Example.com'}`;
+} finally {
+  unsubscribe();
+}
 ```
 
 ```python [Python]
@@ -1772,9 +1991,12 @@ from db import QueryEvent
 
 @client.on_query
 def log_query(event: QueryEvent) -> None:
-    print(event.duration_ms, event.sql)
+    print(f"{event.duration_ms:.2f} ms  {event.sql}")
 
-# Call client.off_query(log_query) to remove the listener.
+try:
+    await client.query_raw("SELECT name FROM users WHERE email = ?", "Alice@Example.com")
+finally:
+    client.off_query(log_query)
 ```
 
 ```java [Java]
@@ -1784,7 +2006,11 @@ import java.util.function.Consumer;
 Consumer<QueryEvent> log = event ->
     System.out.printf("%.2f ms  %s%n", event.durationMs(), event.sql());
 client.onQuery(log);
-// Call client.offQuery(log) to remove the listener.
+try {
+    client.queryRaw("SELECT name FROM users WHERE email = ?", "Alice@Example.com").join();
+} finally {
+    client.offQuery(log);
+}
 ```
 
 :::

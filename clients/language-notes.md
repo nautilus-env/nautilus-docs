@@ -93,7 +93,10 @@ Async Python clients expose `stream_many(...) -> AsyncIterator[...]` for large f
 
 ### Projections
 
-Passing `select={...}` to `find_many`, `stream_many`, `find_first`, or `find_unique` returns generated `*Projection` values instead of full Pydantic model instances. Primary-key fields are included automatically.
+Passing `select={...}` to `find_many`, `stream_many`, `find_first`, or
+`find_unique` returns dictionaries typed as the generated `*Projection`.
+Read selected fields with keys such as `user["email"]`. Primary-key fields
+are included automatically.
 
 ### Model decoding
 

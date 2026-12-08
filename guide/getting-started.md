@@ -82,3 +82,6 @@ nautilus db push --schema schema.nautilus
 The CLI can discover a schema root in the current directory. Use
 `--schema` to choose a file or directory explicitly.
 `db push` applies the live schema diff immediately. By default it also triggers client generation unless you pass `--no-generate`.
+
+To try queries against a seeded database, follow the
+[SQLite example in the Query API guide](/clients/query-api#sqlite-example-schema-and-data).

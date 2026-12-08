@@ -302,10 +302,21 @@ give it a default, or ignore the whole model with `@@ignore`.
 Leaves a field out of generated model results by default, including included rows, streamed rows and rows returned by writes.
 
 ```prisma
-passwordHash String @omit
+model User {
+  id           Int    @id @default(autoincrement())
+  email        String @unique
+  passwordHash String @omit
+}
 ```
 
-The field remains part of the schema. A read can request it explicitly with `select` or restore it with `omit: { passwordHash: false }` where the client exposes an `omit` argument. `@omit` is disallowed on primary keys, relation fields, fields marked `@ignore` and fields inside a composite type. See [Omitting result fields](/clients/query-api#omitting-result-fields).
+A regular read returns `id` and `email` for this model. Supply
+`passwordHash` when creating a user because the stored field is required.
+A read can request it explicitly with `select` or restore it with
+`omit: { passwordHash: false }` where the client exposes `omit`. Raw SQL
+can also read the column. Primary keys, relation fields, fields marked
+`@ignore` and fields inside a composite type cannot use `@omit`.
+See the [SQLite setup](/clients/query-api#sqlite-example-schema-and-data)
+and [results with and without `omit`](/clients/query-api#omitting-result-fields).
 
 ### `@relation(...)`
 
