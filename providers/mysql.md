@@ -26,6 +26,17 @@ If `caching_sha2_password` requires full authentication or the account uses `sha
 
 Connections inherit the server's default `utf8mb4` collation. Existing columns retain their own collations. To preserve the earlier connection collation for literals and parameters, add `collation=utf8mb4_general_ci` to the URL.
 
+The engine and generated Rust client enable strict SQL mode for their
+sessions. Writes that exceed a column's length or range fail. With
+`createMany` and duplicate skipping enabled, the engine also checks MySQL's
+warnings and rolls back the batch if a warning signals anything other than
+a duplicate key.
+
+Before applying schema changes, Nautilus checks key sizes against the target
+engine and character set. For indexed strings, the character set can affect
+how many bytes an indexed value needs. MySQL `Bytes` fields cannot be
+primary keys.
+
 ## Native Enum Example
 
 ```prisma

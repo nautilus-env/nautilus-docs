@@ -206,6 +206,9 @@ List<Place> nearby = client.place().findMany(q -> q
 
 - `DateTimeTz`, `Interval`, `Inet` and `Cidr` use native PostgreSQL types. See the [scalar field reference](/schema/models-relations-and-attributes#built-in-scalar-types).
 - From Nautilus 2.0, `hostaddr` or `PGHOSTADDR` supplies the connection address without DNS lookup. `host` still supplies the server name for TLS.
+- The engine preserves wide `Decimal` values at the precision PostgreSQL stores. Generated Rust fields still use `rust_decimal::Decimal`, which has a smaller range and scale.
+- `DateTime`, `DateTimeTz` and `Time` writes truncate fractions to microseconds. MySQL applies the same truncation.
+- Validation enforces PostgreSQL's 63-byte limit on physical identifiers. PostgreSQL `Xml` fields cannot be indexed directly.
 - `Virtual` computed columns are not supported
 - `extensions`, `preserve_extensions`, and `schemas` are PostgreSQL-only datasource fields
 - `@@schema` requires a datasource `schemas` list and is mandatory on every model and view in multi-schema mode

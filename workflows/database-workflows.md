@@ -14,16 +14,13 @@ This page covers the `db` command group.
 | `nautilus db push` | Diff schema against the live database and apply changes immediately |
 | `nautilus db status` | Show the pending diff without applying it |
 | `nautilus db pull` | Introspect a live database and write a `.nautilus` schema |
-| `nautilus db drop` | Drop all tables without recreating them |
+| `nautilus db drop` | Drop tables and clear migration history |
 | `nautilus db reset` | Drop and recreate schema state, or delete only data |
 | `nautilus db seed` | Execute a SQL seed script |
 
 ## `db push`
 
 Diff schema against the live database and apply changes immediately, `db push` is the fastest development loop, in production you should use a [reviewed migration workflow](migrations) instead:
-
-> **Note**: Every `--` argument is optional if your schema is located at the same directory as your current command line location
-___ 
 
 ```bash
 nautilus db push --schema schema.nautilus
@@ -36,6 +33,7 @@ Current options:
 | `--schema <SCHEMA>` | Explicit schema path |
 | `--database-url <DATABASE_URL>` | Override datasource `url` / `direct_url` and environment variables |
 | `--accept-data-loss` | Skip the destructive-change confirmation |
+| `--rename-enum-label <ENUM.OLD=NEW>` | Preserve existing values when changing a [mapped enum label](/schema/models-relations-and-attributes#enum-labels-and-ordering). Repeat for multiple labels. |
 | `--no-generate` | Apply schema changes without triggering client generation afterwards |
 
 
@@ -47,15 +45,13 @@ Important behavior:
 - implicit many-to-many relations create their synthesized join tables like other managed tables
 - `view` blocks are read-only metadata and never produce create, alter, or drop DDL
 - destructive changes may require confirmation unless you pass `--accept-data-loss`
+- if a stored composite is missing a required field, backfill it before pushing the schema change
 - successful pushes regenerate the client unless `--no-generate` is used
 - extra live PostgreSQL extensions are treated as destructive drops unless the datasource sets `preserve_extensions = true`
 
 ## `db status`
 
 Show the pending diff without applying it, use this when you want a dry run:
-
-> **Note**: Every `--` argument is optional if your schema is located at the same directory as your current command line location
-___ 
 
 ```bash
 nautilus db status --schema schema.nautilus
@@ -84,9 +80,6 @@ Database views are emitted as read-only `view` blocks instead of being omitted.
 The resulting block can be queried by generated clients, while later pushes and
 migrations leave the database-owned view untouched.
 
-> **Note**: Every `--` argument is optional if your schema is located at the same directory as your current command line location
-___ 
-
 ```bash
 nautilus db pull --database-url "$DATABASE_URL" --output pulled.nautilus
 ```
@@ -103,6 +96,12 @@ Current options:
 
 After upgrading from 1.x, review fields mapped to the [new scalar types](/schema/models-relations-and-attributes#built-in-scalar-types) before the next `db push` or migration. `db pull` now preserves the distinctions for columns such as PostgreSQL `smallint`, `real`, `timestamptz`, `date`, `time`, `interval`, `inet` and `cidr`. Pull again or update those field types in the schema by hand to avoid unintended type changes.
 
+Tables without a usable primary key become `@@ignore` models. Unrepresentable
+MySQL column types become unmanaged `@ignore` fields. Defaults without a
+schema equivalent are emitted as `@default(dbgenerated("…"))`. PostgreSQL
+and MySQL enum labels that need a schema identifier are preserved with variant
+`@map` attributes.
+
 PostgreSQL-specific behavior:
 
 - when the datasource declares `schemas`, only those schemas are introspected and every pulled model or view receives `@@schema`
@@ -113,10 +112,8 @@ PostgreSQL-specific behavior:
 
 ## `db drop`
 
-This permanently drops all live tables without recreating them.
-
-> **Note**: Every `--` argument is optional if your schema is located at the same directory as your current command line location
-___ 
+This permanently drops tables and clears migration history. Run
+`migrate apply` afterward to rebuild from the migration files.
 
 ```bash
 nautilus db drop --schema schema.nautilus
@@ -129,15 +126,11 @@ Options:
 | `--schema <SCHEMA>` | Explicit schema path |
 | `--database-url <DATABASE_URL>` | Explicit connection string override |
 | `--force` | Skip the interactive confirmation |
-
-Use it carefully. This is a destructive reset tool, not a normal dev loop.
+| `--allow-remote` | Permit a non-local PostgreSQL or MySQL connection |
 
 ## `db reset`
 
-Drop and recreate schema state, or simply delete only data:
-
-> **Note**: Every `--` argument is optional if your schema is located at the same directory as your current command line location
-___ 
+Drop and recreate the schema, or delete its rows with `--only-data`.
 
 ```bash
 nautilus db reset --schema schema.nautilus
@@ -150,18 +143,16 @@ Options:
 | `--schema <SCHEMA>` | Explicit schema path |
 | `--database-url <DATABASE_URL>` | Explicit connection string override |
 | `--force` | Skip the interactive confirmation |
+| `--allow-remote` | Permit a non-local PostgreSQL or MySQL connection, including with `--only-data` |
 | `--only-data` | Delete rows but keep the table structure |
 
 
 ## `db seed`
 
-Run a SQL file against a live database:
-
-> **Note**: Every `--` argument is optional if your schema is located at the same directory as your current command line location
-___ 
+Run a SQL seed file using the project's datasource.
 
 ```bash
-nautilus db seed ./seed.sql --database-url "$DATABASE_URL"
+nautilus db seed ./seed.sql --schema schema.nautilus
 ```
 
 Options:
@@ -169,6 +160,12 @@ Options:
 | Option | Meaning |
 | --- | --- |
 | `<FILE>` | Path to the SQL seed file |
+| `--schema <SCHEMA>` | Optional schema file or directory used to resolve the datasource |
 | `--database-url <DATABASE_URL>` | Explicit connection string override |
 
-`db seed` executes SQL directly. It does not parse `.nautilus` schema content.
+`db seed` loads `.env` and uses `--database-url` if supplied. Otherwise it
+uses the datasource's resolvable `direct_url`, then its `url`. With no
+datasource URL configured, it uses `DATABASE_URL`.
+
+The database parses the seed as a SQL script inside a transaction. DML rolls
+back together on failure. MySQL DDL can commit implicitly.

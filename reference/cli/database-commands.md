@@ -15,6 +15,7 @@ Usage: nautilus db push [OPTIONS]
 | `-s, --schema <SCHEMA>` | Schema path |
 | `--database-url <DATABASE_URL>` | Database URL override |
 | `--accept-data-loss` | Skip interactive confirmation for destructive changes |
+| `--rename-enum-label <ENUM.OLD=NEW>` | Rename a stored enum label when its variant's `@map` changes. Repeat for multiple labels. |
 | `--no-generate` | Apply schema changes without generating a client afterwards |
 
 ## `nautilus db status`
@@ -44,14 +45,14 @@ Usage: nautilus db pull [OPTIONS]
 | `-s, --schema <SCHEMA>` | Optional schema path for datasource lookup |
 | `--database-url <DATABASE_URL>` | Database URL override |
 | `-o, --output <OUTPUT>` | Output file path, default `pulled.nautilus` |
-| `--model-case <auto|snake|pascal>` | Naming mode for generated model names |
-| `--field-case <auto|snake|pascal>` | Naming mode for generated field names |
+| `--model-case <auto\|snake\|pascal>` | Naming mode for generated model names |
+| `--field-case <auto\|snake\|pascal>` | Naming mode for generated field names |
 
 The database URL override also accepts `env(NAME)`, including variables loaded from `.env`.
 
 ## `nautilus db drop`
 
-Drop all tables without recreating them.
+Drop tables and clear migration history without recreating the schema.
 
 ```text
 Usage: nautilus db drop [OPTIONS]
@@ -62,6 +63,7 @@ Usage: nautilus db drop [OPTIONS]
 | `-s, --schema <SCHEMA>` | Schema path |
 | `--database-url <DATABASE_URL>` | Database URL override |
 | `--force` | Skip confirmation |
+| `--allow-remote` | Permit a non-local PostgreSQL or MySQL connection |
 
 ## `nautilus db reset`
 
@@ -76,6 +78,7 @@ Usage: nautilus db reset [OPTIONS]
 | `-s, --schema <SCHEMA>` | Schema path |
 | `--database-url <DATABASE_URL>` | Database URL override |
 | `--force` | Skip confirmation |
+| `--allow-remote` | Permit a non-local PostgreSQL or MySQL connection, including with `--only-data` |
 | `--only-data` | Delete rows but keep table structure |
 
 ## `nautilus db seed`
@@ -89,7 +92,11 @@ Usage: nautilus db seed [OPTIONS] <FILE>
 | Option | Meaning |
 | --- | --- |
 | `<FILE>` | Path to the SQL file |
+| `-s, --schema <SCHEMA>` | Schema file or directory for datasource lookup. Nautilus can auto-detect a root. |
 | `--database-url <DATABASE_URL>` | Database URL override |
+
+The command loads `.env` and uses `--database-url` first, then the schema's
+resolvable `direct_url` or `url`, then `DATABASE_URL` when no datasource URL is configured.
 
 ## Practical Advice
 
