@@ -24,6 +24,7 @@ Options:
 Notes:
 
 - the generator target is chosen from the schema’s `generator` block
+- relative `output` paths resolve from the file that declares the generator. Generation replaces the entire output directory and refuses to replace a nonempty directory without a `.nautilus-generated` marker. See the [upgrade guide](/guide/upgrade-to-2#upgrade-the-cli-and-regenerate-clients) for existing generated clients.
 - Rust output always includes `Cargo.toml` and `src/`. By default generation adds the crate to the containing Cargo workspace if one exists. Use `--no-install` to skip editing the workspace manifest. See [Rust generation](/clients/#rust).
 - a root file follows `import` declarations; a directory assembles every `.nautilus` file directly inside it
 
@@ -62,9 +63,9 @@ Options:
 | --- | --- |
 | `--schema <SCHEMA>` | Path to a schema file or directory |
 
-Use `format` after the schema is structurally valid or close to it. It rewrites
-each file into Nautilus’s canonical formatting style; directory input does not
-merge the files.
+Formatting rewrites files in place. Pass a file to format just that file, or
+pass a directory to format its schema files individually. Without `--schema`,
+the formatter follows the auto-detected root and formats its imported files as well.
 
 ## Recommended Sequence
 

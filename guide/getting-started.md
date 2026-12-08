@@ -6,6 +6,8 @@ Nautilus is a schema-first ORM toolkit built around a Rust query engine. You def
 
 ### Python
 
+The PyPI package and generated clients require Python 3.11 or later.
+
 ```bash
 pip install nautilus-orm
 ```
@@ -77,5 +79,6 @@ nautilus format --schema schema.nautilus
 nautilus db push --schema schema.nautilus
 ```
 
-The `--schema` flag is optional if you have a single `.nautilus` file in your project.
+The CLI can discover a schema root in the current directory. Use
+`--schema` to choose a file or directory explicitly.
 `db push` applies the live schema diff immediately. By default it also triggers client generation unless you pass `--no-generate`.

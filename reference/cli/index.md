@@ -18,8 +18,8 @@ Top-level help currently reports:
 
 ## Common CLI Rules
 
-- `--schema` is optional on schema-based commands because Nautilus auto-detects the first `.nautilus` file in the current directory
-- `--database-url` overrides datasource connection settings. Schema-based `db` commands and `migrate` load `.env` before resolving the connection. `db seed` uses the process environment.
+- Without `--schema`, Nautilus looks for `.nautilus` files in the current directory, skips imported fragments, and prefers a root that declares a datasource. It warns if several roots remain. Pass `--schema` to choose a specific file or assemble a directory of schemas.
+- `--database-url` overrides datasource connection settings. The `db` and `migrate` commands, including `db seed`, load `.env` before resolving the connection. Variables already set in the process take precedence.
 - Connection errors surface the underlying cause and redact credentials in database URLs.
 - generation behavior is target-specific and can be adjusted with `--no-install`
 
