@@ -4,16 +4,11 @@ Nautilus ships a language server and a VS Code extension for `.nautilus` files.
 
 ## Current LSP Features
 
-The upstream `nautilus-lsp` README describes these capabilities:
-
-- diagnostics after open, change, and save
-- completion
-- hover
-- go-to-definition
-- whole-file formatting
-- semantic tokens
-- full-document sync
-- multi-file analysis through `import`, including cross-file completion and go-to-definition
+- Diagnostics on open, change and save, schema-aware completion, and hover.
+- Go to definition, find references, and rename for models, views, enums, composite types, fields and enum variants. These follow imports and references in relations, indexes, defaults, checks and computed expressions.
+- Document highlights, document outline, and workspace symbols across the schemas of open files.
+- Folding for blocks, multiline brackets, comment runs, consecutive imports and `// #region` / `// #endregion` pairs.
+- Whole-file formatting, semantic tokens, incremental text sync and watched `.nautilus` files.
 
 For example, opening this root file makes declarations from both paths
 available to diagnostics, completion, hover, and go-to-definition:
@@ -28,6 +23,19 @@ precedence over their on-disk contents, and diagnostics are published against
 the file and location where each problem originates. A file without imports is
 still analyzed on its own; merely placing files next to each other does not join
 them in the editor.
+
+## Rename Schema Symbols
+
+Rename updates references across the assembled schema. The editor adds
+`@map` or `@@map` with the original name when needed to preserve table,
+column, PostgreSQL composite type and enum label names. A PostgreSQL enum
+type itself uses the schema enum name, so renaming the enum changes the SQL
+type name proposed by the next schema diff.
+
+The server refuses renames that introduce schema errors or change an implicit
+many-to-many join table or the order of its columns. It also refuses renames
+when the schema has syntax errors. The diagnostic points to the relevant
+definition, including definitions in imported files.
 
 ## VS Code Extension
 

@@ -61,8 +61,9 @@ its references before validating the schema.
 
 For generated language types, see [Scalar types in generated clients](/clients/language-notes#scalar-types-in-generated-clients).
 
-`Jsonb` is PostgreSQL's `JSONB`; on PostgreSQL `Json` maps to `JSONB` too. Both
-accept objects and arrays.
+`Jsonb` is PostgreSQL's `JSONB`. On PostgreSQL, `Json` maps to `JSONB` too.
+JSON fields accept objects, arrays, strings, numbers and booleans. A string
+containing JSON syntax is stored as a JSON string.
 
 ### User-defined types
 
@@ -73,6 +74,39 @@ You can also use:
 - composite `type` declarations
 
 The field name `_count` is reserved for relation counts.
+
+### Enum Labels and Ordering
+
+Use the schema variant name in defaults, filters and generated clients. A
+variant's `@map("…")` sets the label stored in the database.
+
+```prisma
+enum OrderStatus {
+  PENDING @map("pending")
+  PAID    @map("payment received")
+  CLOSED  @map("closed")
+}
+
+model Order {
+  id     Int         @id @default(autoincrement())
+  status OrderStatus @default(PENDING)
+}
+```
+
+Enum ordering, range filters and min/max follow declaration order on every
+provider. On SQLite and MySQL, Nautilus computes the variant rank for sorting,
+so an index on the enum column cannot serve that sort.
+
+If you change `PAID` to `PAID @map("paid")` in the example, use the logical
+enum name and the two stored labels when generating the migration:
+
+```bash
+nautilus migrate generate rename_paid --rename-enum-label "OrderStatus.payment received=paid"
+```
+
+`db push` accepts the same flag. Nautilus checks for obsolete labels in
+managed enum columns before generating or applying a schema diff. If you use
+the enum in a JSON-stored composite, inspect those values separately.
 
 ## Field Modifiers
 
@@ -112,6 +146,11 @@ Constraints:
 - model relations are not allowed inside composite types
 - composite fields often need `@store(json)` on providers without native equivalents
 
+Nautilus checks composite writes against the declared fields and types. When
+adding a required composite field, backfill existing values before running
+`db push` or online `migrate generate`. Native PostgreSQL composites can
+contain arrays, including arrays of mapped enum values.
+
 ## Field Attributes
 
 ### `@id`
@@ -141,6 +180,25 @@ createdAt DateTime @default(now())
 active    Boolean  @default(true)
 role      Role     @default(USER)
 ```
+
+| Function | Behavior |
+| --- | --- |
+| `autoincrement()` | Database-generated integer. On MySQL and SQLite, the field must be the single-column primary key. |
+| `now()` | Database timestamp for `DateTime` or `DateTimeTz`. |
+| `uuid()`, `uuid(4)` | Version 4 UUID on all providers. |
+| `uuidv7()`, `uuid(7)` | Version 7 UUID on PostgreSQL. |
+| `cuid()`, `cuid(2)` | Nautilus-generated ID. CUID is 25 characters and CUID2 is 24. |
+| `nanoid()`, `nanoid(n)` | Nautilus-generated URL-safe ID. The default length is 21 and `n` can be 2 through 255. |
+| `ulid()` | Nautilus-generated 26-character ID ordered by creation millisecond. |
+| `dbgenerated("expression")` | Provider SQL expression for the column's default. Use the spelling reported by `db pull` to avoid repeated diffs. |
+| `dbgenerated()` | A database mechanism such as a trigger supplies the value. No column default is emitted. |
+
+`cuid`, `nanoid` and `ulid` work on `String`, `Char(N)` and
+`VarChar(N)`. Size a bounded field for the full ID. Nautilus generates these
+IDs for omitted or null fields on create, including bulk and nested creates
+and the create branch of an upsert. Raw inserts need to supply their own
+values. Generated create inputs allow fields with these defaults or
+`dbgenerated` to be omitted.
 
 ### `@map("...")`
 
@@ -187,6 +245,7 @@ Rules:
 - they cannot also be `@id`, `@default(...)`, or `@updatedAt`
 - they cannot be relation or array fields
 - `Virtual` is not supported for PostgreSQL
+- changing an existing column between computed and ordinary storage requires data-loss confirmation in `db push`
 
 ### `@check(expr)`
 

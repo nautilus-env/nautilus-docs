@@ -129,8 +129,10 @@ nautilus format --schema ./schema
 Directory files are discovered in lexicographic order, but declarations may
 refer to each other in any order. The assembled set must contain no duplicate
 names and at most one `datasource` and one `generator`. Formatting a directory
-formats each file separately. When a command receives one file, sibling files
-are not included unless that file imports them.
+formats each file separately. Parse-based commands follow imports from an
+explicit root file. An explicit `format --schema <file>` formats just that
+file. Without `--schema`, CLI discovery skips imported fragments, prefers a
+root that declares a datasource, and formats the detected root with its imports.
 
 ## The Core Concepts
 
@@ -194,7 +196,9 @@ read delegates without `create`, `update`, `delete`, or `upsert` methods.
 
 ### Enum
 
-Defines a closed set of values used by model or composite fields.
+Defines a closed set of values used by model or composite fields. See
+[enum labels and ordering](/schema/models-relations-and-attributes#enum-labels-and-ordering)
+for variant mappings and migration behavior.
 
 ### Type
 
@@ -280,7 +284,8 @@ Supported expression building blocks include:
 
 - newlines terminate declarations and config fields
 - both `//` and `/* ... */` comments are supported
-- `nautilus format` rewrites a schema into canonical formatting
+- relation and index attributes can span several lines inside their argument delimiters
+- `nautilus format` rewrites a schema into canonical formatting and preserves line and block comments
 - parser recovery tries to continue after declaration-level errors so multiple problems can be reported in one run
 
 ## Where to Go Next

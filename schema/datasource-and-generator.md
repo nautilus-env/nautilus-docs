@@ -164,7 +164,7 @@ By default extension management is declarative: an extension present in the live
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `provider` | yes | Client target provider |
-| `output` | no | Output directory for generated artifacts, if not specified the default language's module folder is used|
+| `output` | no | Output directory for generated artifacts. A relative path resolves from the file declaring the generator. Defaults depend on the target. |
 | `interface` | no | `"sync"` or `"async"` |
 
 ### Python-only field
@@ -252,4 +252,8 @@ Important practical notes:
 - generated clients are local artifacts, not published packages
 - Python and JS are normally consumed directly from the generated output directory
 - Rust always writes a [Cargo crate](/clients/#rust). By default it joins a containing workspace. `--standalone` gives the crate its own workspace.
+
+Keep application code outside the generated directory. Nautilus replaces the
+directory during regeneration and requires a `.nautilus-generated` marker if it
+already contains files.
 - Java writes a Maven module by default and can also write a plain jar bundle when `mode = "jar"`
