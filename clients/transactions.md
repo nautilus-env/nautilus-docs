@@ -4,6 +4,15 @@ All generated clients expose a transaction helper that wraps multiple operations
 
 For callers sending `transaction.batch` directly, each operation must be a `query.*` method with a JSON object for `params`. Nautilus validates that shape before beginning the transaction and returns each operation's result in request order.
 
+Cancelling an asynchronous Java transaction or batch rolls back writes that
+have yet to commit. A cancelled engine request also rolls back the implicit
+transaction it opened for its own writes. A nested write that fails inside
+an interactive transaction rolls back its changes to a savepoint.
+
+SQLite transactions start with `BEGIN IMMEDIATE`, so simultaneous
+transactions queue for the write lock at startup. Use the transaction client
+for [raw SQL](/clients/query-api#raw-sql) that must share the same transaction.
+
 ::: code-group
 
 ```python [Python Context Manager]

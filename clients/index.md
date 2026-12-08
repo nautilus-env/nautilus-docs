@@ -336,5 +336,6 @@ try (userStream) {
 - [Query API](/clients/query-api) — all query methods: find, create, update, delete, upsert, aggregations, and raw SQL
 - [Transactions](/clients/transactions) — wrapping multiple operations in a single atomic unit
 - [CRUD Events](/clients/crud-events) — before, after, and error hooks around generated writes
+- [Query Events and Tracing](/clients/query-api#query-events-and-tracing) — SQL statement listeners and OpenTelemetry
 - [PostgreSQL Extension Types](/clients/extensions) — citext, hstore, ltree, PostGIS, pgvector, and richer extension input helpers
 - [Language-Specific Notes](/clients/language-notes) — Python, JavaScript / TypeScript, Rust, and Java specifics

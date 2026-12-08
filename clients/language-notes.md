@@ -16,6 +16,17 @@ These clients wait up to 30 seconds for each engine response by default and send
 
 The response timeout covers waiting on the engine, including streaming responses. The engine's statement timeout controls database execution separately.
 
+The startup handshake has its own 30-second timeout. Set `connect_timeout`
+in Python (seconds), or `connectTimeoutMs` in JavaScript and Java
+(milliseconds). By default, the next operation after a subprocess crash
+starts a new engine and restores query listeners. Work interrupted by the
+crash returns an error and must be handled by the caller. Set
+`auto_restart=False` in Python, `autoRestart: false` in JavaScript, or
+`NautilusOptions.autoRestart(false)` in Java to disable the restart.
+
+On disconnect, the client gives the engine up to five seconds to finish
+in-flight work and flush telemetry before stopping it.
+
 ## Scalar Types in Generated Clients
 
 | Schema | Python | JavaScript / TypeScript | Rust | Java |
@@ -69,7 +80,8 @@ This setting is currently Python-only. It controls how many levels of recursive 
 
 ### Python version baseline
 
-The current generated Python templates import `typing.NotRequired` directly from the standard library. In practice, Python `3.11+` is the safest baseline for generated clients even though the CLI package itself publishes for older Python versions.
+Both the `nautilus-orm` PyPI package and generated Python clients require
+Python 3.11 or later. Python 3.14 is required only for t-string raw SQL syntax.
 
 ### `chunk_size` on `find_many`
 
@@ -89,6 +101,10 @@ Generated clients build Pydantic models from typed engine rows. This decoding sk
 
 The client uses `orjson` for parsing engine replies when it is installed. To install the optional dependency with the CLI, run `pip install "nautilus-orm[orjson]"`.
 
+Composite dictionaries use the field names as written in the schema. For
+example, a composite field declared `etaMinutes Int?` has the key
+`etaMinutes`, and the key can be omitted from an input.
+
 ### Sync vs Async
 
 If you use `interface = "sync"`, the client surface becomes synchronous instead of async.
@@ -102,6 +118,10 @@ With `output` configured, import the client from the generated directory. Passin
 ### TypeScript declarations
 
 Nautilus writes `.d.ts` declarations so the generated package is usable in both plain JS and TS projects.
+
+`BigInt` fields accept `number` or `bigint`. Pass a `bigint` for values
+outside JavaScript's safe integer range to preserve every digit. On modeled
+reads, values outside that range are returned as `bigint`.
 
 ### `chunkSize` on `findMany`
 

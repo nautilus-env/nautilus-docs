@@ -29,6 +29,10 @@ Use this command to launch the engine manually for debugging. Use `nautilus db p
 
 A 2.0 engine accepts JSON-RPC protocol versions 1 and 2 and replies in the version requested. Version 2 row results list columns once and send rows as arrays in column order. Included rows can describe their own columns. Generated Python, JavaScript and Java clients from 2.0 require a 2.0 engine and expose the same model and projection APIs.
 
+`--max-connections` must be greater than zero and at least as large as
+`--min-connections`. See [query events and tracing](/clients/query-api#query-events-and-tracing)
+for configuring OpenTelemetry export from the engine process.
+
 ## `nautilus python install`
 
 Install a `.pth` shim for Python CLI access.
