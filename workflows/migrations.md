@@ -152,4 +152,13 @@ Migration SQL remains provider-aware:
 - SQLite may rebuild tables for changes that other providers handle with `ALTER TABLE`. Rebuilds preserve objects such as indexes, triggers and dependent views when their definitions still fit the rebuilt table.
 - Handwritten migration SQL can contain trigger and routine bodies with internal semicolons, including SQLite and MySQL `BEGIN … END` bodies and PostgreSQL `BEGIN ATOMIC` bodies.
 
+PostgreSQL migration plans include declared
+[grants and row-level security](/schema/postgresql-security),
+[routines and triggers](/schema/postgresql-routines) and
+[scheduled jobs](/schema/postgresql-jobs). Review revocations and object
+drops in `up.sql`, and check the corresponding definitions in `down.sql`.
+For a baseline on a new database, provision the roles, any foreign-key
+targets represented by `@@external`, and any server extensions required by
+the schema before applying the migration.
+
 This is one reason to review generated SQL instead of assuming every diff is equally cheap across providers.

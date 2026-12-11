@@ -10,6 +10,11 @@ Nautilus ships a language server and a VS Code extension for `.nautilus` files.
 - Folding for blocks, multiline brackets, comment runs, consecutive imports and `// #region` / `// #endregion` pairs.
 - Whole-file formatting, semantic tokens, incremental text sync and watched `.nautilus` files.
 
+The editor completes ordered index keys, PostgreSQL model attributes, routine signatures and attributes,
+and `pg_cron` job attributes and schedules. The outline includes functions,
+procedures, arguments and jobs. Go to definition, find references and rename
+follow declared trigger function names in `@@trigger(..., execute: ...)`.
+
 For example, opening this root file makes declarations from both paths
 available to diagnostics, completion, hover, and go-to-definition:
 
@@ -40,6 +45,9 @@ definition, including definitions in imported files.
 ## VS Code Extension
 
 The extension lives in `tools/vscode-nautilus-schema` in the upstream repo and is distributed as a `.vsix` asset in the release bundle. VS Code starts the language server when the workspace is trusted. Restricted Mode provides syntax highlighting and snippets.
+
+The extension includes highlighting for schema declarations and syntax, plus snippets for routine, trigger and job blocks
+and PostgreSQL security attributes.
 
 From the current release, the extension asset is:
 

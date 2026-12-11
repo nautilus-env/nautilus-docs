@@ -11,6 +11,7 @@ these top-level declarations.
 - `enum`
 - `type`
 - `function` and `procedure` for [PostgreSQL routines](/schema/postgresql-routines)
+- `job` for [PostgreSQL `pg_cron` jobs](/schema/postgresql-jobs)
 
 ## Typical File Shape
 
@@ -266,7 +267,8 @@ Nautilus attaches attributes to fields, blocks and PostgreSQL declarations.
 - field attributes such as `@id`, `@default(...)`, `@relation(...)` and `@omit`
 - block attributes such as `@@map(...)`, `@@schema(...)`, `@@index(...)`, and
   `@@check(...)`, with the supported set depending on the block kind
-- declaration attributes such as `#[language(sql)]` above a routine
+- declaration attributes such as `#[language(sql)]` above a routine or
+  `#[schedule("@daily")]` above a job
 
 See [Models, Relations, and Attributes](/schema/models-relations-and-attributes) for the full reference.
 

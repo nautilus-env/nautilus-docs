@@ -22,6 +22,7 @@ const docsSidebar = [
       { text: 'Models, Relations, and Attributes', link: '/schema/models-relations-and-attributes' },
       { text: 'PostgreSQL Roles and Row-Level Security', link: '/schema/postgresql-security' },
       { text: 'PostgreSQL Routines and Triggers', link: '/schema/postgresql-routines' },
+      { text: 'Scheduled PostgreSQL Jobs', link: '/schema/postgresql-jobs' },
     ]
   },
   {

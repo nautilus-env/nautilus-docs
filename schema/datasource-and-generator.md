@@ -22,6 +22,7 @@ The `datasource` block describes where Nautilus should connect. The `generator` 
 | `roles` | PostgreSQL-only list of existing roles whose privileges are managed through [`@@grant`](/schema/postgresql-security#table-and-column-privileges) and [`#[execute]`](/schema/postgresql-routines#functions-and-procedures) |
 | `manage_functions` | Set to `true` to drop undeclared PostgreSQL routines in managed schemas, excluding extension members. See [Routine Management](/schema/postgresql-routines#routine-management). |
 | `manage_triggers` | Set to `true` to drop undeclared PostgreSQL triggers on managed model tables. See [Triggers](/schema/postgresql-routines#triggers). |
+| `manage_jobs` | Set to `true` to unschedule undeclared named `pg_cron` jobs for the connection role in its database. Requires `pg_cron` in `extensions`. See [Job Management](/schema/postgresql-jobs#job-management). |
 
 ### Datasource example: PostgreSQL
 
@@ -139,7 +140,7 @@ datasource db {
 }
 ```
 
-Nautilus knows these extension names: `btree_gin`, `btree_gist`, `citext`, `hstore`, `intarray`, `ltree`, `pgcrypto`, `pg_trgm`, `postgis`, `unaccent`, `uuid-ossp`, and `vector`. Unknown names validate with a warning, so custom extensions can still be installed.
+Nautilus recognizes `btree_gin`, `btree_gist`, `citext`, `hstore`, `intarray`, `ltree`, [`pg_cron`](/schema/postgresql-jobs), `pgcrypto`, `pg_trgm`, `postgis`, `unaccent`, `uuid-ossp`, and `vector`. Unknown names validate with a warning, so custom extensions can still be installed.
 
 Extension-backed field types are PostgreSQL-only. When the matching extension is declared, generated clients emit typed wrapper scalars for these fields:
 
