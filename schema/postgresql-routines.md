@@ -60,8 +60,12 @@ the managed schemas. Extension-owned routines are excluded from inspection.
 
 Changes to a body, a default or an attribute usually use `CREATE OR REPLACE`.
 Changing kind, return type or argument names, or removing a default, requires
-dropping and recreating the routine. PostgreSQL can refuse the drop if a
-policy, trigger, default or view depends on the routine.
+dropping and recreating the routine. When Nautilus recreates a function,
+the plan removes dependent defaults on retained columns before the drop and
+applies the target defaults after recreation in the same transaction. The
+down migration restores the original default expressions. Other dependencies,
+such as policies, triggers or views, can still cause PostgreSQL to reject
+the drop.
 
 Nautilus revokes PostgreSQL's default `PUBLIC` execute grant on new routines.
 For existing routines, datasource `roles` and `#[execute]` declare the
@@ -114,6 +118,10 @@ triggers on managed model tables. Internal foreign-key triggers and implicit
 many-to-many join-table triggers are outside that scope. Disabling an
 existing trigger or dropping an undeclared one requires confirmation in
 `db push` or `--accept-data-loss`.
+
+When a column changes type, Nautilus temporarily suspends unchanged ordinary
+`UPDATE OF` triggers that watch that column. The migration and its automatic
+rollback preserve the trigger's identity, comment and firing mode.
 
 ## Migration Order and Introspection
 

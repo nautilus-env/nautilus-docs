@@ -153,6 +153,11 @@ With `output` configured, import from its `index.js`. Passing `--install`, or ge
 - scalar projections use `find_many_select`, `find_first_select`, and `find_unique_select` with generated typed column accessors
 - use `time::macros::datetime!` or `nautilus_core::parse_datetime` to construct a `DateTime` value, and `nautilus_core::IsoDateTime` to format it
 
+Nautilus 2.1 adds `source` to `FindManyArgs`. Use `source: None` in full
+struct literals for ordinary table reads, or use `..Default::default()` to
+set the default for omitted fields. See
+[function sources](/clients/postgresql-routines#use-a-function-as-a-query-source).
+
 If you want the low-level runtime building blocks instead of generated sources, the upstream workspace also exposes dedicated crates, but that is outside the main end-user scope of this site.
 
 ## Java

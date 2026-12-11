@@ -65,11 +65,13 @@ example. For column grants in `fields:`, use schema field names such as
 warning because PostgreSQL will apply it only after row-level security is
 enabled.
 
-Nautilus uses PostgreSQL's normalized SQL to compare policy expressions when
-it can. A connection that cannot run the normalization can report expression
-differences due to PostgreSQL's formatting or casts. Changing only roles or
-expressions normally uses `ALTER POLICY`. Changing the command or kind, or
-removing an expression, recreates the policy.
+For `USING` and `WITH CHECK`, Nautilus uses PostgreSQL to normalize policy
+expressions when the connection can create temporary objects. On read-only
+connections, Nautilus compares expressions from the PostgreSQL catalog and
+recognizes equivalent forms such as inferred scalar subquery aliases and
+implicit casts of string literals in text comparisons and `IN` lists.
+Changing only roles or expressions normally uses `ALTER POLICY`. Changing
+the command or kind, or removing an expression, recreates the policy.
 
 ## Table and Column Privileges
 

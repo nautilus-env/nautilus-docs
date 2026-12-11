@@ -37,6 +37,9 @@ General rules:
 
 ## `find_many` / `findMany`
 
+On PostgreSQL, pass a [function source](/clients/postgresql-routines#use-a-function-as-a-query-source)
+to apply the read to rows returned by a declared function.
+
 Offset pagination uses `skip` and `take`. On MySQL and SQLite, and on PostgreSQL through `skip: 1000`, different offsets can reuse the same prepared statement. PostgreSQL plans deeper offsets separately. On PostgreSQL, eligible `in` and `notIn` lists with at least ten values bind as one array. Lists containing `null` and types without an array binding, such as JSON and vector fields, use individual parameters.
 
 Complex filters, ordering, and offset pagination:

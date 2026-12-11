@@ -27,10 +27,11 @@ If `caching_sha2_password` requires full authentication or the account uses `sha
 Connections inherit the server's default `utf8mb4` collation. Existing columns retain their own collations. To preserve the earlier connection collation for literals and parameters, add `collation=utf8mb4_general_ci` to the URL.
 
 The engine and generated Rust client enable strict SQL mode for their
-sessions. Writes that exceed a column's length or range fail. With
-`createMany` and duplicate skipping enabled, the engine also checks MySQL's
-warnings and rolls back the batch if a warning signals anything other than
-a duplicate key.
+sessions. Writes that exceed a column's length or range fail. An insert
+that omits a required column without a default raises a `NOT NULL`
+constraint error (engine protocol code `3008`). With duplicate skipping
+enabled on `createMany`, the engine also checks MySQL's warnings and rolls
+back the batch if a warning signals anything other than a duplicate key.
 
 Before applying schema changes, Nautilus checks key sizes against the target
 engine and character set. For indexed strings, the character set can affect

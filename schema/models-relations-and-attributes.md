@@ -242,7 +242,7 @@ updatedAt DateTime @updatedAt
 
 Important note:
 
-- combining `@updatedAt` and `@default(now())` is accepted as a warning-style modeling smell because Nautilus already manages `@updatedAt`
+- the CLI warns when a field has both `@updatedAt` and `@default`, since Nautilus already manages `@updatedAt`
 
 ### `@computed(expr, Stored | Virtual)`
 
@@ -466,8 +466,15 @@ Defines an index.
 
 ```prisma
 @@index([authorId, createdAt])
+@@index([createdAt, authorId], map: "idx_posts_created_author")
 @@index([createdAt], type: Brin, map: "idx_posts_created")
 ```
+
+The generated database name uses the table name and sorted column names.
+Give one index a distinct `map:` when two different indexes cover the same
+fields. Validation catches collisions caused by field order, `sort:`,
+`nulls:`, `type:`, `where:` or index parameters. Omitting `type:` is equivalent
+to specifying `type: BTree` for this check.
 
 Supported index types:
 
@@ -494,8 +501,7 @@ ascending key and first for a descending key by default.
 @@index([publishedAt(sort: Desc, nulls: Last)])
 ```
 
-Use `map:` to distinguish indexes on the same fields when the key orders
-differ. `@@id` and `@@unique` take plain field names. `db pull` writes
+`@@id` and `@@unique` take plain field names. `db pull` writes
 non-default key ordering. If a live index has a different order from its
 declaration, Nautilus replaces it to match the schema. For example, declare
 `createdAt(sort: Desc)` to keep an existing descending index. On MySQL, Nautilus

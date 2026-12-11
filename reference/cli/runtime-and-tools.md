@@ -38,6 +38,13 @@ uses the standard query row format. A scalar result is a single `value`
 column, and a procedure or `Void` function returns no rows. See
 [Calling PostgreSQL Routines](/clients/postgresql-routines).
 
+PostgreSQL reads can also use `args.source` on `query.findMany`,
+`query.findFirst`, `query.count`, `query.aggregate`, `query.groupBy` and
+`query.explain`. The `source` object uses the routine call fields `name`,
+`schema`, `argTypes` and `args`. The function must return rows of the
+queried model. Use a Nautilus 2.1 or later engine for these requests.
+See [function sources](/clients/postgresql-routines#use-a-function-as-a-query-source).
+
 `--max-connections` must be greater than zero and at least as large as
 `--min-connections`. See [query events and tracing](/clients/query-api#query-events-and-tracing)
 for configuring OpenTelemetry export from the engine process.

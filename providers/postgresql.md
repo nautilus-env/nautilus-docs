@@ -31,7 +31,7 @@ datasource db {
 - [Functions, procedures and triggers](/schema/postgresql-routines) manage server-side routine definitions and trigger behavior.
 - [Scheduled jobs](/schema/postgresql-jobs) run SQL through `pg_cron`.
 - [External tables](/schema/models-relations-and-attributes#external-tables) let a managed model reference a table in an unmanaged schema, such as `auth.users`.
-- [Calling routines](/clients/postgresql-routines) shows how to use generated client methods for functions and procedures.
+- [Calling routines](/clients/postgresql-routines) covers generated function and procedure calls and queries that read from a function.
 
 ## Multi-Schema Databases
 
@@ -70,6 +70,16 @@ Give each managed model and view a schema from the list. External tables can
 name an unmanaged schema. See
 [Datasource and Generator](/schema/datasource-and-generator#multi-schema-postgresql)
 for the validation rules.
+
+### Schema Inspection
+
+Nautilus reads table columns and primary keys from PostgreSQL's system
+catalogs, including for tables the connected role has no privileges on.
+PostgreSQL still enforces the role's permissions when Nautilus applies DDL.
+If the role cannot use any schema on its `search_path`, inspection stops
+with an error that names the role and shows its path. This applies to
+datasources with or without a `schemas` list. Set a path that includes a
+schema the role can use, or grant the role `USAGE` on the intended schema.
 
 ## PostgreSQL Extensions
 

@@ -1,8 +1,9 @@
 # Calling PostgreSQL Routines
 
 Generated clients expose call methods for declared PostgreSQL functions and
-procedures, including on transaction clients. Python, JavaScript and Java
-run calls through the Nautilus engine. The Rust client runs calls in process.
+procedures, including on transaction clients. Use Nautilus 2.1 or later for
+client generation and for the engine used by Python, JavaScript and Java.
+The Rust client runs calls in process.
 
 ## Declare and Call a Routine
 
@@ -56,7 +57,7 @@ const posts = await client.$functions.publishedPosts({ max_rows: 5 });
 
 ```java [Java (sync)]
 client.procedures().publishPost(42);
-var posts = client.functions().publishedPosts(args -> args.maxRows(5));
+var posts = client.functions().publishedPosts(options -> options.maxRows(5));
 ```
 
 ```rust [Rust (async)]
@@ -105,6 +106,66 @@ Give an overload a different method name by putting
 uses snake_case here, and JavaScript/TypeScript and Java generate
 `publishedPostsPage`. Nautilus validates that the selected generator can
 distinguish the generated methods.
+
+## Use a Function as a Query Source
+
+Pass `source` to read rows from a declared function that returns the queried
+model, such as `published_posts` above. The source holds the arguments and
+the function runs as part of the read. Filters, ordering, pagination,
+projections, relation includes and counts apply to the returned rows. A
+function that returns a single model row contributes zero rows when it
+returns SQL `NULL`.
+
+::: code-group
+
+```python [Python (async)]
+source = client.functions.published_posts.args(max_rows=50)
+posts = await client.post.find_many(source=source, order_by={"id": "asc"}, take=10)
+total = await client.post.count(source=source)
+```
+
+```typescript [JavaScript / TypeScript]
+const source = client.$functions.publishedPosts.args({ max_rows: 50 });
+const posts = await client.post.findMany({ source, orderBy: [{ id: 'asc' }], take: 10 });
+const total = await client.post.count({ source });
+```
+
+```java [Java (sync)]
+import com.example.db.dsl.SortOrder;
+
+var source = client.functions().publishedPosts.args(options -> options.maxRows(50));
+var posts = client.post().findMany(query -> query
+    .source(source)
+    .orderBy(order -> order.id(SortOrder.ASC))
+    .take(10));
+```
+
+```rust [Rust (async)]
+use nautilus_core::FindManyArgs;
+
+let source = client.functions().published_posts().max_rows(50).source();
+let posts = Post::nautilus(&client)
+    .find_many(FindManyArgs {
+        source: Some(source),
+        order_by: vec![Post::id().asc()],
+        take: Some(10),
+        ..Default::default()
+    })
+    .await?;
+```
+
+:::
+
+`.args(...)` follows the same argument and overload rules as a direct call.
+Python, TypeScript and Java type the source by its model, and the engine
+validates that the source returns rows of the queried model.
+
+Use `source` with `find_many` / `findMany`, `find_first` / `findFirst`,
+`find_first_or_throw` / `findFirstOrThrow`, `count`, `aggregate`,
+`group_by` / `groupBy`, and `explain`. Function sources also work with
+`stream_many` / `streamMany` in async Python, JavaScript and Java. Rust runs
+queries with a source through its embedded engine and supports them on
+buffered reads.
 
 ## Transactions
 
