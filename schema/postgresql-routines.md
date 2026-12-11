@@ -49,6 +49,7 @@ procedural language such as `plpgsql` and returns `Trigger`.
 | `#[search_path(app, public)]` | Set the routine's search path. Use `#[search_path("")]` for an empty path and schema-qualify names in the body. |
 | `#[schema("app")]` | Place the routine in a schema listed by the datasource. Required for routines in a multi-schema datasource. |
 | `#[execute(to: [app_reader])]` | Give `EXECUTE` to roles in the datasource's [`roles` list](/schema/postgresql-security#table-and-column-privileges). |
+| `#[client_name(recent_public_posts)]` | Set a snake_case name for the [generated client method](/clients/postgresql-routines#overloads-and-client-names). |
 
 ### Routine Management
 

@@ -29,6 +29,15 @@ Use this command to launch the engine manually for debugging. Use `nautilus db p
 
 A 2.0 engine accepts JSON-RPC protocol versions 1 and 2 and replies in the version requested. Version 2 row results list columns once and send rows as arrays in column order. Included rows can describe their own columns. Generated Python, JavaScript and Java clients from 2.0 require a 2.0 engine and expose the same model and projection APIs.
 
+The engine exposes the PostgreSQL methods
+`query.callFunction` and `query.callProcedure`. A request identifies a
+declared routine by SQL `name`, optional `schema` and ordered PostgreSQL
+`argTypes`. The `args` object contains named arguments and `transactionId`
+is optional. Both methods require `protocolVersion`. A row-returning function
+uses the standard query row format. A scalar result is a single `value`
+column, and a procedure or `Void` function returns no rows. See
+[Calling PostgreSQL Routines](/clients/postgresql-routines).
+
 `--max-connections` must be greater than zero and at least as large as
 `--min-connections`. See [query events and tracing](/clients/query-api#query-events-and-tracing)
 for configuring OpenTelemetry export from the engine process.

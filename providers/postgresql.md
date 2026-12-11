@@ -31,6 +31,7 @@ datasource db {
 - [Functions, procedures and triggers](/schema/postgresql-routines) manage server-side routine definitions and trigger behavior.
 - [Scheduled jobs](/schema/postgresql-jobs) run SQL through `pg_cron`.
 - [External tables](/schema/models-relations-and-attributes#external-tables) let a managed model reference a table in an unmanaged schema, such as `auth.users`.
+- [Calling routines](/clients/postgresql-routines) shows how to use generated client methods for functions and procedures.
 
 ## Multi-Schema Databases
 

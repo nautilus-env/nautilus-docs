@@ -1,5 +1,8 @@
 # Transactions
 
+Transaction clients can also call declared PostgreSQL functions and procedures.
+See [routine calls in transactions](/clients/postgresql-routines#transactions).
+
 All generated clients expose a transaction helper that wraps multiple operations in a single atomic unit. If any operation inside the transaction fails, the entire block is rolled back.
 
 For callers sending `transaction.batch` directly, each operation must be a `query.*` method with a JSON object for `params`. Nautilus validates that shape before beginning the transaction and returns each operation's result in request order.

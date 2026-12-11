@@ -67,6 +67,7 @@ datasource db {
 | [Role privileges and row-level security](/schema/postgresql-security) | yes | no | no |
 | [Declarative routines and triggers](/schema/postgresql-routines) | yes | no | no |
 | [Scheduled jobs](/schema/postgresql-jobs) | with `pg_cron` | no | no |
+| [Generated routine calls](/clients/postgresql-routines) | yes | no | no |
 | Fastest zero-setup local loop | no | no | yes |
 
 ## DDL and Runtime Differences
