@@ -115,10 +115,23 @@ name     String
 bio      String?
 code     String!
 tags     String[]
+notes    String[]?
+labels   String[]! @default([])
 author   User
 posts    Post[]
 profile  Profile?
 ```
+
+`String[]` and `String[]?` both allow a SQL `NULL`. `String[]!` requires a
+value and creates a `NOT NULL` column. An empty list is a valid value. Use
+`@default([])` to make an omitted list default to an empty list. Python and
+JavaScript/TypeScript create inputs require a `[]!` field that has no default.
+Rust and Java keep their existing create input shapes. Inside a composite,
+a `[]!` field must be present and non-null in every value written.
+
+To-many relation fields such as `Post[]` accept only `[]`. When you pull an
+existing `NOT NULL` PostgreSQL array column, Nautilus writes `[]!`. Match the
+desired nullability in your schema before pushing or generating a migration.
 
 ## Composite Types
 
@@ -426,8 +439,9 @@ model Event {
 }
 ```
 
-Once the datasource declares `schemas = [...]`, every model and view must have
-`@@schema`. See [Multi-Schema PostgreSQL](/schema/datasource-and-generator#multi-schema-postgresql)
+Once the datasource declares `schemas = [...]`, give managed models and views
+an `@@schema` from the list. [External tables](#external-tables) can refer to
+schemas outside that list. See [Multi-Schema PostgreSQL](/schema/datasource-and-generator#multi-schema-postgresql)
 for a complete datasource example.
 
 ### `@@id([...])`
@@ -467,6 +481,26 @@ Supported index types:
 - `Ivfflat`
 
 Provider support varies. See [Provider Matrix](/providers/provider-matrix).
+
+### Index Key Order
+
+Set the order of individual keys on a B-tree index. `sort: Asc` is the
+default. `sort: Desc` works on PostgreSQL, MySQL and SQLite. PostgreSQL also
+accepts `nulls: First` or `nulls: Last`. PostgreSQL places nulls last for an
+ascending key and first for a descending key by default.
+
+```prisma
+@@index([authorId, createdAt(sort: Desc)])
+@@index([publishedAt(sort: Desc, nulls: Last)])
+```
+
+Use `map:` to distinguish indexes on the same fields when the key orders
+differ. `@@id` and `@@unique` take plain field names. `db pull` writes
+non-default key ordering. If a live index has a different order from its
+declaration, Nautilus replaces it to match the schema. For example, declare
+`createdAt(sort: Desc)` to keep an existing descending index. On MySQL, Nautilus
+replaces a same-name index in a single `ALTER TABLE` so a foreign key that
+uses the index stays supported during the change.
 
 ### Partial indexes
 
@@ -555,6 +589,45 @@ model LegacyAudit {
 when its primary key or a required column without a default has an unsupported
 native type. A managed model cannot relate to an ignored model; ignore that
 relation field as well or bring the target model under Nautilus management.
+
+### External Tables
+
+Use `@@external` to reference a table owned by another system. Nautilus
+manages the foreign key on the declaring model and excludes the external
+table from schema diffs and generated migrations. The generated client
+exposes the foreign-key scalar fields and omits the external model and its
+relation fields.
+
+```prisma
+model AuthUser {
+  id Uuid @id
+
+  @@map("users")
+  @@schema("auth")
+  @@external
+}
+
+model Profile {
+  id   Uuid     @id
+  user AuthUser @relation(fields: [id], references: [id], onDelete: Cascade)
+}
+```
+
+In this PostgreSQL example the `auth.users` table must already exist. Keep
+`auth` outside the datasource's managed `schemas` list. An external model
+may use `@@schema` even when the datasource has no `schemas` list. Declare
+the referenced key using `@id`, `@unique` or a compound key as appropriate.
+The external model needs only the columns referenced by the foreign key. A
+back-relation field on that model is optional.
+
+Define the foreign key on the managed side. Implicit many-to-many relations
+with an external model are rejected. `@@external` is for model blocks and
+cannot be combined with `@@ignore` or attributes that manage table storage or
+indexes. `db pull` generates external models for foreign-key targets outside
+its inspection scope and marks the referenced columns `@unique`.
+
+Full `db drop` and `db reset` operate on inspected tables. Keep PostgreSQL
+schemas owned by another system outside that scope.
 
 ## View Blocks
 

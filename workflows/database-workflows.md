@@ -44,6 +44,7 @@ Important behavior:
 - on PostgreSQL, declared datasource `schemas` are created when missing but are never dropped
 - implicit many-to-many relations create their synthesized join tables like other managed tables
 - `view` blocks are read-only metadata and never produce create, alter, or drop DDL
+- [`@@external` models](/schema/models-relations-and-attributes#external-tables) are excluded from schema diffs, and foreign keys on managed models can reference them
 - destructive changes may require confirmation unless you pass `--accept-data-loss`
 - if a stored composite is missing a required field, backfill it before pushing the schema change
 - successful pushes regenerate the client unless `--no-generate` is used
@@ -102,12 +103,17 @@ schema equivalent are emitted as `@default(dbgenerated("…"))`. PostgreSQL
 and MySQL enum labels that need a schema identifier are preserved with variant
 `@map` attributes.
 
+Nautilus emits `@@external` models for foreign-key targets
+outside the inspection scope and preserves non-default
+[index key ordering](/schema/models-relations-and-attributes#index-key-order).
+
 PostgreSQL-specific behavior:
 
 - when the datasource declares `schemas`, only those schemas are introspected and every pulled model or view receives `@@schema`
 - installed extensions are serialized into datasource `extensions`
 - extensions installed outside `public` are rendered with `extension(name = ..., schema = "...")`
 - `citext`, `hstore`, `ltree`, PostGIS, and pgvector columns are mapped back to `Citext`, `Hstore`, `Ltree`, `Geometry`, `Geography`, and `Vector(N)` when possible
+- Nautilus emits `[]!` for native arrays with `NOT NULL`
 
 
 ## `db drop`

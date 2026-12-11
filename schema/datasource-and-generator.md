@@ -97,10 +97,10 @@ view PostSnapshot {
 }
 ```
 
-The name passed to `@@schema` must appear in the datasource list. Nautilus
-requires the attribute on every model and view instead of silently choosing the
-first schema; this keeps query rendering and migration diffing independent of a
-connection's `search_path`.
+For managed models and views, pass a schema name from the datasource list
+to `@@schema`. Explicit qualification keeps
+query rendering and migration diffing independent of a connection's
+`search_path`.
 
 Tables are identified by both schema and physical name, so two models may map
 to `posts` in different schemas. Migrations create missing schemas with
@@ -108,8 +108,12 @@ to `posts` in different schemas. Migrations create missing schemas with
 objects Nautilus does not manage. `db pull` introspects exactly the declared
 schemas and writes `schemas` and `@@schema` back to the pulled file.
 
-`schemas` is rejected for MySQL and SQLite. Without a datasource `schemas`
-list, `@@schema` is also a validation error.
+`schemas` is PostgreSQL-only. With no datasource `schemas` list, managed
+models and views use the connection's default schema.
+[External tables](/schema/models-relations-and-attributes#external-tables)
+can use `@@schema` with or without a datasource list and can point outside
+it. Referencing an external schema this way keeps it outside introspection
+when it is also outside the datasource's inspection scope.
 
 ## PostgreSQL Extensions
 

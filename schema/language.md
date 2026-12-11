@@ -250,13 +250,13 @@ When the matching extension is declared, generated clients emit `Citext`, `Hstor
 | no suffix | required |
 | `?` | optional / nullable |
 | `!` | explicitly required |
-| `[]` | list / array |
+| `[]` | nullable list field or to-many relation |
+| `[]?` | explicitly nullable list field |
+| `[]!` | required list field (`NOT NULL` on a model column) |
 
-Notes:
-
-- no suffix and `!` both mean not-null
-- `[]` is used for list fields and many-side relation fields
-- relation fields are logical schema constructs, not direct physical columns
+`[]?` and `[]!` apply to stored lists. To-many relations use `[]`. See the
+[field modifier reference](/schema/models-relations-and-attributes#field-modifiers)
+for defaults, composite values and client inputs.
 
 ## Attributes
 

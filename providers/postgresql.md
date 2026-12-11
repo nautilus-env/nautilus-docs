@@ -25,6 +25,10 @@ datasource db {
 - strong generated-column support for stored computed fields
 - richer native array behavior than the other supported providers
 
+## Declarative PostgreSQL Features
+
+- [External tables](/schema/models-relations-and-attributes#external-tables) let a managed model reference a table in an unmanaged schema, such as `auth.users`.
+
 ## Multi-Schema Databases
 
 Declare every PostgreSQL schema the datasource should manage, then qualify each
@@ -58,7 +62,8 @@ renders qualified table names such as `"analytics"."events"`. Migrations
 create missing schemas but never drop them. `db pull` limits introspection to
 the datasource list and preserves both `schemas` and `@@schema` in its output.
 
-Every model and view must name one of the declared schemas. See
+Give each managed model and view a schema from the list. External tables can
+name an unmanaged schema. See
 [Datasource and Generator](/schema/datasource-and-generator#multi-schema-postgresql)
 for the validation rules.
 
@@ -210,8 +215,8 @@ List<Place> nearby = client.place().findMany(q -> q
 - `DateTime`, `DateTimeTz` and `Time` writes truncate fractions to microseconds. MySQL applies the same truncation.
 - Validation enforces PostgreSQL's 63-byte limit on physical identifiers. PostgreSQL `Xml` fields cannot be indexed directly.
 - `Virtual` computed columns are not supported
-- `extensions`, `preserve_extensions`, and `schemas` are PostgreSQL-only datasource fields
-- `@@schema` requires a datasource `schemas` list and is mandatory on every model and view in multi-schema mode
+- `extensions`, `preserve_extensions` and `schemas` are PostgreSQL-only datasource fields
+- [Required lists](/schema/models-relations-and-attributes#field-modifiers) preserve `NOT NULL` on arrays, and [index key order](/schema/models-relations-and-attributes#index-key-order) supports explicit null placement on B-tree indexes.
 - unknown extension names validate with a warning so custom extensions can still be managed
 - extension-backed scalar types warn when the matching extension is missing
 - generated `Geometry` and `Geography` wrappers serialize to strings and are cast to PostGIS types during PostgreSQL query rendering
