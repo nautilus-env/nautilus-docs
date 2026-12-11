@@ -28,6 +28,7 @@ datasource db {
 ## Declarative PostgreSQL Features
 
 - [Roles, grants and row-level security](/schema/postgresql-security) define SQL privileges and which rows each role can access.
+- [Functions, procedures and triggers](/schema/postgresql-routines) manage server-side routine definitions and trigger behavior.
 - [External tables](/schema/models-relations-and-attributes#external-tables) let a managed model reference a table in an unmanaged schema, such as `auth.users`.
 
 ## Multi-Schema Databases
@@ -216,7 +217,7 @@ List<Place> nearby = client.place().findMany(q -> q
 - `DateTime`, `DateTimeTz` and `Time` writes truncate fractions to microseconds. MySQL applies the same truncation.
 - Validation enforces PostgreSQL's 63-byte limit on physical identifiers. PostgreSQL `Xml` fields cannot be indexed directly.
 - `Virtual` computed columns are not supported
-- `extensions`, `preserve_extensions`, `schemas` and `roles` are PostgreSQL-only datasource fields
+- `extensions`, `preserve_extensions`, `schemas`, `roles`, `manage_functions` and `manage_triggers` are PostgreSQL-only datasource fields
 - [Required lists](/schema/models-relations-and-attributes#field-modifiers) preserve `NOT NULL` on arrays, and [index key order](/schema/models-relations-and-attributes#index-key-order) supports explicit null placement on B-tree indexes.
 - unknown extension names validate with a warning so custom extensions can still be managed
 - extension-backed scalar types warn when the matching extension is missing

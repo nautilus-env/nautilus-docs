@@ -19,7 +19,9 @@ The `datasource` block describes where Nautilus should connect. The `generator` 
 | `extensions` | PostgreSQL-only extension list to manage with database workflows |
 | `preserve_extensions` | PostgreSQL-only boolean that keeps live extensions not declared in the schema |
 | `schemas` | PostgreSQL-only list of database schemas managed by one datasource |
-| `roles` | PostgreSQL-only list of existing roles whose privileges are managed through [`@@grant`](/schema/postgresql-security#table-and-column-privileges) |
+| `roles` | PostgreSQL-only list of existing roles whose privileges are managed through [`@@grant`](/schema/postgresql-security#table-and-column-privileges) and [`#[execute]`](/schema/postgresql-routines#functions-and-procedures) |
+| `manage_functions` | Set to `true` to drop undeclared PostgreSQL routines in managed schemas, excluding extension members. See [Routine Management](/schema/postgresql-routines#routine-management). |
+| `manage_triggers` | Set to `true` to drop undeclared PostgreSQL triggers on managed model tables. See [Triggers](/schema/postgresql-routines#triggers). |
 
 ### Datasource example: PostgreSQL
 
@@ -99,7 +101,8 @@ view PostSnapshot {
 ```
 
 For managed models and views, pass a schema name from the datasource list
-to `@@schema`. Explicit qualification keeps
+to `@@schema`. [Routines](/schema/postgresql-routines#functions-and-procedures)
+use `#[schema("...")]` for the same purpose. Explicit qualification keeps
 query rendering and migration diffing independent of a connection's
 `search_path`.
 

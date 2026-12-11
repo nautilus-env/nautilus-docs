@@ -51,7 +51,8 @@ Important behavior:
 - extra live PostgreSQL extensions are treated as destructive drops unless the datasource sets `preserve_extensions = true`
 
 On PostgreSQL, Nautilus also compares declared
-[grants and row-level security](/schema/postgresql-security). Run `db status` to see which changes need
+[grants and row-level security](/schema/postgresql-security) and
+[functions, procedures and triggers](/schema/postgresql-routines). Run `db status` to see which changes need
 destructive-change confirmation before you push.
 
 ## `db status`
@@ -117,14 +118,16 @@ PostgreSQL-specific behavior:
 - installed extensions are serialized into datasource `extensions`
 - extensions installed outside `public` are rendered with `extension(name = ..., schema = "...")`
 - `citext`, `hstore`, `ltree`, PostGIS, and pgvector columns are mapped back to `Citext`, `Hstore`, `Ltree`, `Geometry`, `Geography`, and `Vector(N)` when possible
-- Nautilus emits `[]!` for native arrays with `NOT NULL` and writes representable row-level security settings and policies
-- pass the existing schema with `roles` to capture the listed roles' `@@grant` declarations.
+- Nautilus emits `[]!` for native arrays with `NOT NULL` and writes representable row-level security settings and policies, along with routines and triggers
+- pass the existing schema to preserve `roles`, `manage_functions` and `manage_triggers`. The `roles` list selects which roles' `@@grant` declarations to write.
 
 
 ## `db drop`
 
 This permanently drops tables and clears migration history. Run
 `migrate apply` afterward to rebuild from the migration files.
+
+On PostgreSQL, `db drop` also drops inspected routines.
 
 ```bash
 nautilus db drop --schema schema.nautilus
@@ -142,6 +145,8 @@ Options:
 ## `db reset`
 
 Drop and recreate the schema, or delete its rows with `--only-data`.
+
+On PostgreSQL, a full reset also drops inspected routines.
 
 ```bash
 nautilus db reset --schema schema.nautilus

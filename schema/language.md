@@ -1,7 +1,7 @@
 # Schema Language Overview
 
 Nautilus schema files use the `.nautilus` extension. A schema file can contain
-seven top-level declaration kinds:
+these top-level declarations.
 
 - `import`
 - `datasource`
@@ -10,6 +10,7 @@ seven top-level declaration kinds:
 - `view`
 - `enum`
 - `type`
+- `function` and `procedure` for [PostgreSQL routines](/schema/postgresql-routines)
 
 ## Typical File Shape
 
@@ -260,12 +261,12 @@ for defaults, composite values and client inputs.
 
 ## Attributes
 
-There are two attribute forms:
+Nautilus attaches attributes to fields, blocks and PostgreSQL declarations.
 
 - field attributes such as `@id`, `@default(...)`, `@relation(...)` and `@omit`
 - block attributes such as `@@map(...)`, `@@schema(...)`, `@@index(...)`, and
-  `@@check(...)`; the supported set depends on whether the block is a model or
-  a view
+  `@@check(...)`, with the supported set depending on the block kind
+- declaration attributes such as `#[language(sql)]` above a routine
 
 See [Models, Relations, and Attributes](/schema/models-relations-and-attributes) for the full reference.
 
@@ -279,6 +280,11 @@ Supported expression building blocks include:
 - function calls such as `uuid()`, `autoincrement()`, `now()`, `env("DATABASE_URL")`
 - arrays such as `[userId, status]`
 - identifiers such as enum variants or field names
+
+Triple-quoted `"""` strings are available wherever the schema accepts a string.
+Start the text on the line after the opening quotes. Nautilus normalizes line
+breaks, removes shared indentation and trailing whitespace, and preserves
+backslashes literally. This is useful for SQL bodies that span several lines.
 
 ## Formatting and Parsing Notes
 

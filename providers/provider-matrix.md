@@ -65,6 +65,7 @@ datasource db {
 | [Foreign keys to external tables](/schema/models-relations-and-attributes#external-tables) | yes, including other schemas | yes | yes |
 | [B-tree key direction](/schema/models-relations-and-attributes#index-key-order) | `sort:` and `nulls:` | `sort:` | `sort:` |
 | [Role privileges and row-level security](/schema/postgresql-security) | yes | no | no |
+| [Declarative routines and triggers](/schema/postgresql-routines) | yes | no | no |
 | Fastest zero-setup local loop | no | no | yes |
 
 ## DDL and Runtime Differences

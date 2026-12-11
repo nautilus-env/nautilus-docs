@@ -633,6 +633,7 @@ schemas owned by another system outside that scope.
 
 - Manage row-level security and its policies with [`@@rls` and `@@policy`](/schema/postgresql-security#row-level-security).
 - Manage table and column privileges with [`@@grant`](/schema/postgresql-security#table-and-column-privileges).
+- Declare table triggers with [`@@trigger`](/schema/postgresql-routines#triggers).
 
 ## View Blocks
 
