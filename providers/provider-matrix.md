@@ -64,6 +64,7 @@ datasource db {
 | [List column nullability](/schema/models-relations-and-attributes#field-modifiers) | `[]?` and `[]!` | `[]?` and `[]!` with JSON storage | `[]?` and `[]!` with JSON storage |
 | [Foreign keys to external tables](/schema/models-relations-and-attributes#external-tables) | yes, including other schemas | yes | yes |
 | [B-tree key direction](/schema/models-relations-and-attributes#index-key-order) | `sort:` and `nulls:` | `sort:` | `sort:` |
+| [Role privileges and row-level security](/schema/postgresql-security) | yes | no | no |
 | Fastest zero-setup local loop | no | no | yes |
 
 ## DDL and Runtime Differences

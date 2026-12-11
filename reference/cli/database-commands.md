@@ -51,7 +51,7 @@ Usage: nautilus db pull [OPTIONS]
 The database URL override also accepts `env(NAME)`, including variables loaded from `.env`.
 
 See the [`db pull` workflow](/workflows/database-workflows#db-pull) for
-introspection of external foreign-key targets and index order.
+introspection of external foreign-key targets, index order and PostgreSQL objects.
 
 ## `nautilus db drop`
 

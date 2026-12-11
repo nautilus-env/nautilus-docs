@@ -20,6 +20,7 @@ const docsSidebar = [
       { text: 'Language Overview', link: '/schema/language' },
       { text: 'Datasource and Generator', link: '/schema/datasource-and-generator' },
       { text: 'Models, Relations, and Attributes', link: '/schema/models-relations-and-attributes' },
+      { text: 'PostgreSQL Roles and Row-Level Security', link: '/schema/postgresql-security' },
     ]
   },
   {

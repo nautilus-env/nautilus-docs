@@ -19,6 +19,7 @@ The `datasource` block describes where Nautilus should connect. The `generator` 
 | `extensions` | PostgreSQL-only extension list to manage with database workflows |
 | `preserve_extensions` | PostgreSQL-only boolean that keeps live extensions not declared in the schema |
 | `schemas` | PostgreSQL-only list of database schemas managed by one datasource |
+| `roles` | PostgreSQL-only list of existing roles whose privileges are managed through [`@@grant`](/schema/postgresql-security#table-and-column-privileges) |
 
 ### Datasource example: PostgreSQL
 

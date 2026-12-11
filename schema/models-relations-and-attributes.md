@@ -629,6 +629,11 @@ its inspection scope and marks the referenced columns `@unique`.
 Full `db drop` and `db reset` operate on inspected tables. Keep PostgreSQL
 schemas owned by another system outside that scope.
 
+### PostgreSQL Table Attributes
+
+- Manage row-level security and its policies with [`@@rls` and `@@policy`](/schema/postgresql-security#row-level-security).
+- Manage table and column privileges with [`@@grant`](/schema/postgresql-security#table-and-column-privileges).
+
 ## View Blocks
 
 A `view` maps a read-only database relation into Nautilus:
